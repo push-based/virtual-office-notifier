@@ -1,4 +1,4 @@
-import * as iam from "@distilled.cloud/gcp/unstable/iam_v1";
+import * as iam from "@distilled.cloud/gcp/iam_v1";
 import { isResolved } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
@@ -71,7 +71,7 @@ export const OidcProviderProvider = () =>
       const name = nameOf(news);
       const existing = yield* find(name);
 
-      const body = {
+      const provider = {
         oidc: { issuerUri: news.issuerUri },
         attributeMapping: { ...news.attributeMapping },
         attributeCondition: news.attributeCondition,
@@ -79,15 +79,15 @@ export const OidcProviderProvider = () =>
 
       if (existing === undefined) {
         yield* iam.createProjectsLocationsWorkloadIdentityPoolsProviders({
+          ...provider,
           parent: news.pool,
           workloadIdentityPoolProviderId: news.providerId,
-          body,
         });
       } else if (differs(existing, news)) {
         yield* iam.patchProjectsLocationsWorkloadIdentityPoolsProviders({
+          ...provider,
           name,
           updateMask: "oidc,attributeMapping,attributeCondition",
-          body,
         });
       }
 

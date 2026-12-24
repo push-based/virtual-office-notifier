@@ -4,13 +4,13 @@
   "description": "The infrastructure the bot and the Console run on, as one Alchemy program",
   "type": "module",
   "devDependencies": {
-    "@alchemy.run/cloudflare": "2.0.0-beta.87",
-    "@alchemy.run/gcp": "2.0.0-beta.87",
-    "@alchemy.run/github": "2.0.0-beta.87",
-    "@distilled.cloud/gcp": "1.0.0-rc.20",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/gcp": "2.0.0-beta.88",
+    "@alchemy.run/github": "2.0.0-beta.88",
+    "@distilled.cloud/gcp": "1.0.0-rc.23",
     "@effect/platform-node": "catalog:",
     "@types/node": "26.6.12",
-    "alchemy": "2.0.0-beta.87",
+    "alchemy": "2.0.0-beta.88",
     "effect": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"

@@ -98,6 +98,8 @@ A merge used to restart the bot whatever it changed. It doesn't any more: a bot 
 
 On a pull request, the `plan` job runs `alchemy plan --stage prod` and shows what merging it would change. It uses placeholders for the secrets, which a plan can't compare anyway. Alchemy keeps what it owns in a state store in the Cloudflare account, the `alchemy-state-store` Worker, and creates it on the first deploy if it's missing. Telemetry to Alchemy is turned off.
 
+The state store has a version of its own, and some Alchemy releases raise it, as beta.88 did from 8 to 9. A pull request with such a release has a failing `plan` job, since only the deploy, with `--yes`, may upgrade the store; read the release's provider changes instead. Once it has merged, older Alchemy versions refuse the store, so other open branches, and your checkout before `admin-plan`, need `main` merged in first.
+
 The [unit](../apps/bot/deploy/virtual-office-notifier.service) runs as the unprivileged `notifier` user with systemd's sandboxing turned on. It restarts 30 seconds after a crash and gives up after 5 failed starts in 10 minutes, so a bad token doesn't keep hammering Discord's login.
 
 ## Logs
