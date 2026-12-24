@@ -13,7 +13,8 @@ import {
 } from "effect";
 import { HttpRouter } from "effect/http";
 import type { Severity } from "effect/LogLevel";
-import { type Telemetry, TUNNEL_PATH } from "office-domain/Telemetry";
+import type { Telemetry } from "office-domain/Telemetry";
+import { TUNNEL_PATH } from "office-domain/wire";
 
 export interface SentryEnv {
   readonly SENTRY_DSN?: string;

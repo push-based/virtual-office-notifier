@@ -1,50 +1,86 @@
-import type { Html, HtmlBuilder } from "foldkit/html";
+import { NgTemplateOutlet } from "@angular/common";
+import { Component, input } from "@angular/core";
 
-import type { Content } from "./content.ts";
-
-import { description } from "./text.ts";
+import { PbDescription } from "./description.ts";
+import { PbHeading } from "./heading.ts";
 
 export type HeadingLevel = 1 | 2 | 3;
 
-export interface StatusHeadingConfig {
-  readonly heading: string;
-  readonly subheading: string | null;
-  readonly description: string;
-  readonly isLive?: boolean;
-  readonly level?: HeadingLevel;
+@Component({
+  selector: "pb-status-heading",
+  imports: [NgTemplateOutlet, PbDescription, PbHeading],
+  template: `
+    <ng-template #content>
+      @if (live()) {
+        <span class="live-dot" aria-hidden="true"></span>
+      }<ng-container>{{ heading() }}</ng-container>
+    </ng-template>
+    @switch (level()) {
+      @case (1) {
+        <h1 pbHeading class="text-tabular"><ng-container [ngTemplateOutlet]="content" /></h1>
+      }
+      @case (2) {
+        <h2 pbHeading class="text-tabular"><ng-container [ngTemplateOutlet]="content" /></h2>
+      }
+      @case (3) {
+        <h3 pbHeading class="text-tabular"><ng-container [ngTemplateOutlet]="content" /></h3>
+      }
+    }
+    @if (subheading(); as subheading) {
+      <p class="text-body subheading">{{ subheading }}</p>
+    }
+    <p pbDescription>{{ description() }}</p>
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .subheading {
+      margin: 0;
+      font-weight: 600;
+      color: var(--color-text-heading);
+      overflow-wrap: anywhere;
+    }
+
+    .live-dot {
+      --live-dot-color: var(--color-error-500);
+      display: inline-block;
+      vertical-align: middle;
+      width: var(--space-3);
+      height: var(--space-3);
+      margin-right: var(--space-2-5);
+      border-radius: var(--radius-full);
+      background: var(--live-dot-color);
+      animation: pulse 1.6s ease-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .live-dot {
+        animation: none;
+      }
+    }
+
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--live-dot-color) 50%, transparent);
+      }
+      100% {
+        box-shadow: 0 0 0 var(--space-2) transparent;
+      }
+    }
+  `,
+})
+export class PbStatusHeading {
+  readonly heading = input.required<string>();
+
+  readonly subheading = input<string | null>(null);
+
+  readonly description = input.required<string>();
+
+  readonly live = input(false);
+
+  readonly level = input<HeadingLevel>(1);
 }
-
-const liveDot = <Message>(h: HtmlBuilder<Message>): Html =>
-  h.span([h.Class("pb-live-dot"), h.AriaHidden(true)]);
-
-const headingAt = <Message>(
-  h: HtmlBuilder<Message>,
-  level: HeadingLevel,
-  children: ReadonlyArray<Content>,
-): Html => {
-  const attributes = [h.Class("text-section-title pb-heading text-tabular")];
-
-  if (level === 1) return h.h1(attributes, children);
-
-  if (level === 2) return h.h2(attributes, children);
-
-  return h.h3(attributes, children);
-};
-
-export const statusHeading = <Message>(
-  h: HtmlBuilder<Message>,
-  config: StatusHeadingConfig,
-): Html =>
-  h.div(
-    [h.Class("pb-status-heading")],
-    [
-      headingAt(h, config.level ?? 1, [
-        config.isLive === true ? liveDot(h) : h.empty,
-        config.heading,
-      ]),
-      config.subheading === null
-        ? h.empty
-        : h.p([h.Class("text-body pb-status-heading-subheading")], [config.subheading]),
-      description(h, [config.description]),
-    ],
-  );

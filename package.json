@@ -6,13 +6,10 @@
   "author": "Christopher Holder",
   "type": "module",
   "scripts": {
-    "prepare": "vp config && effect-tsgo patch --oxlint --tsrs && effect-tsgo unpatch --typescript",
-    "foldkit:vendor": "sh tools/foldkit/vendor.sh"
+    "prepare": "vp config && effect-tsgo patch --oxlint --tsrs && effect-tsgo unpatch --typescript"
   },
   "devDependencies": {
     "@effect/tsgo": "0.79.0",
-    "@foldkit/devtools-mcp": "0.26.0",
-    "@foldkit/oxlint-plugin": "0.15.4",
     "@types/node": "26.6.12",
     "effect": "catalog:",
     "typescript": "7.1.2",

@@ -1,57 +1,20 @@
-import { Array, Effect, Match, Option, Schema, String } from "effect";
+import { Component, computed, inject } from "@angular/core";
 import {
-  button,
-  card,
-  confirmBox,
-  description,
-  eyebrow,
-  notice,
-  NoticeContent,
-  noticeRegion,
+  PbButton,
+  PbCard,
+  PbConfirmBox,
+  PbDescription,
+  PbEyebrow,
+  PbNotice,
+  PbNoticeRegion,
+  PbSelectField,
   type SelectOption,
-  selectField,
-  textField,
+  PbTextField,
 } from "design-system";
-import { AsyncData, Command, Submodel, type Update } from "foldkit";
-import type { Html, HtmlBuilder } from "foldkit/html";
-import { defineMessageUnion } from "foldkit/message";
-import { modifyFields } from "foldkit/struct";
+import { type ErasureCase, REFUSAL_GROUNDS, type RefusalGround } from "office-domain/wire";
 
-import { ConsoleApi, isUnanswered, reasonOf } from "../api/api.ts";
-import type { Resources } from "../resources.ts";
-import { ErasureCase, RefusalGround } from "office-domain/Consent";
-import { REFUSAL_GROUNDS } from "office-domain/wire";
 import { describeInventory, describeStanding, officeTime } from "./describe-erasure.ts";
-
-export const NOTED_NOW: NoticeContent = {
-  kind: "info",
-  text: "Noted. The bot deletes it within a minute, then tells them.",
-};
-
-export const NOTED_SEEN: NoticeContent = {
-  kind: "info",
-  text: "Noted as seen. It still runs on the due date unless someone acts.",
-};
-
-export const NOTED_REFUSED: NoticeContent = {
-  kind: "info",
-  text: "Refused. They'll be told why, and that they can complain.",
-};
-
-export const ALREADY_DECIDED: NoticeContent = {
-  kind: "error",
-  text: "That request was already decided, or the deletion has already run.",
-};
-
-export const NOT_SURE: NoticeContent = {
-  kind: "error",
-  text: "The Console's server didn't answer, so this may or may not have gone through. The list below shows where it stands now.",
-};
-
-export const UNREACHABLE: NoticeContent = {
-  kind: "error",
-  text: "Couldn't reach the bot's records. Nothing changed, so try again in a moment.",
-};
+import { ErasureStore } from "./erasure-store.ts";
 
 const REASON_ROWS = 4;
 
@@ -65,358 +28,203 @@ const GROUNDS: ReadonlyArray<SelectOption> = [
 const groundOf = (value: string): RefusalGround =>
   value === "legal_claim" ? "legal_claim" : "legal_obligation";
 
-export const CasesData = AsyncData.Schema(Schema.Array(ErasureCase), Schema.String);
-
-const Confirming = Schema.Struct({
-  id: Schema.Finite,
-  action: Schema.Literals(["now", "refuse"]),
-});
-
-export const Decision = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("now") }),
-  Schema.Struct({ kind: Schema.Literal("seen") }),
-  Schema.Struct({ kind: Schema.Literal("refuse"), ground: RefusalGround, reason: Schema.String }),
-]);
-
-export type Decision = typeof Decision.Type;
-
-export const Model = Schema.Struct({
-  cases: CasesData.schema,
-  confirming: Schema.Option(Confirming),
-  busy: Schema.Option(Schema.Finite),
-  notice: Schema.Option(NoticeContent),
-  ground: RefusalGround,
-  reason: Schema.String,
-});
-
-export type Model = typeof Model.Type;
-
-export const init = (): Model => ({
-  cases: CasesData.Idle(),
-  confirming: Option.none(),
-  busy: Option.none(),
-  notice: Option.none(),
-  ground: "legal_obligation",
-  reason: "",
-});
-
-export const Message = defineMessageUnion({
-  SucceededFetchCases: { cases: Schema.Array(ErasureCase) },
-  FailedFetchCases: { reason: Schema.String },
-  ClickedConfirm: { confirming: Confirming },
-  ClickedBack: {},
-  ClickedDeleteNow: { id: Schema.Finite },
-  ClickedLetItRun: { id: Schema.Finite },
-  UpdatedGround: { value: Schema.String },
-  UpdatedReason: { value: Schema.String },
-  SubmittedRefusal: { id: Schema.Finite },
-  SucceededDecideErasure: { decision: Decision },
-  FailedDecideErasure: { why: Schema.Literals(["already_decided", "unreachable", "unanswered"]) },
-});
-
-export type Message = typeof Message.Type;
-
-export const FetchCases = Command.define("FetchCases", {
-  messages: [Message.SucceededFetchCases, Message.FailedFetchCases],
-  execute: ConsoleApi.use((api) => api.erasureAdmin.cases()).pipe(
-    Effect.map((cases) => Message.SucceededFetchCases({ cases })),
-    Effect.catch((failure) =>
-      Effect.succeed(Message.FailedFetchCases({ reason: reasonOf(failure) })),
-    ),
-  ),
-});
-
-const decided = (id: number, decision: Decision) =>
-  ConsoleApi.use((api) => {
-    switch (decision.kind) {
-      case "now":
-        return api.erasureAdmin.expedite({ params: { id } });
-      case "seen":
-        return api.erasureAdmin.seen({ params: { id } });
-      case "refuse":
-        return api.erasureAdmin.refuse({
-          params: { id },
-          payload: { ground: decision.ground, reason: decision.reason },
-        });
+@Component({
+  selector: "app-erasure-admin",
+  imports: [
+    PbButton,
+    PbCard,
+    PbConfirmBox,
+    PbDescription,
+    PbEyebrow,
+    PbNotice,
+    PbNoticeRegion,
+    PbSelectField,
+    PbTextField,
+  ],
+  template: `
+    @let busy = store.busy() !== null;
+    <pb-card>
+      <p pbEyebrow>Deletion requests</p>
+      @if (store.failure() !== null) {
+        <pb-notice kind="error">
+          Couldn't load the deletion requests: {{ store.failure() }}
+        </pb-notice>
+      } @else if (store.cases(); as cases) {
+        @for (erasure of cases; track erasure.id) {
+          <article [attr.aria-labelledby]="'case-' + erasure.id">
+            <h3 class="text-body small-heading" [id]="'case-' + erasure.id">
+              {{ erasure.displayName ?? "A member" }}
+              <span class="text-body-sm muted">
+                Discord ID {{ erasure.userId }} · request #{{ erasure.id }}
+              </span>
+            </h3>
+            <p pbDescription>
+              Asked on {{ timeOf(erasure.requestedAt) }}. Unless someone acts, it's deleted on
+              {{ timeOf(erasure.dueAt) }}. {{ standingOf(erasure) }}
+            </p>
+            <p pbDescription>
+              Under Article 17 of the GDPR this is their right. Refusing needs one of two grounds: a
+              legal obligation to keep the data, or an ongoing legal claim that needs it. The reason
+              goes to them word for word, with their right to complain to a data protection
+              authority.
+            </p>
+            <h4 class="text-body-sm small-heading">What will be deleted</h4>
+            <ul class="text-body-sm bullets">
+              @for (line of inventoryOf(erasure); track $index) {
+                <li>{{ line }}</li>
+              }
+            </ul>
+            @if (erasure.decision === null) {
+              @switch (confirmingOf(erasure)) {
+                @case ("now") {
+                  <div pbConfirmBox danger role="group">
+                    <p class="text-body-sm">
+                      This runs the deletion within a minute, and it can't be undone.
+                    </p>
+                    <div class="controls">
+                      <button
+                        pbButton
+                        type="button"
+                        [disabled]="busy"
+                        (click)="store.deleteNow(erasure.id)"
+                      >
+                        {{ store.busy() === erasure.id ? "Working…" : "Delete now" }}
+                      </button>
+                      <button
+                        pbButton
+                        type="button"
+                        variant="ghost"
+                        [disabled]="busy"
+                        (click)="store.back()"
+                      >
+                        Back
+                      </button>
+                    </div>
+                  </div>
+                }
+                @case ("refuse") {
+                  <form pbConfirmBox danger (submit)="refuse($event, erasure)">
+                    <pb-select-field
+                      label="Ground"
+                      [options]="grounds"
+                      [value]="store.ground()"
+                      (valueChange)="store.ground.set(groundOf($event))"
+                    />
+                    <pb-text-field
+                      label="Why it has to be kept. This goes to them, word for word."
+                      multiline
+                      required
+                      hideCount
+                      strongLabel
+                      [rows]="reasonRows"
+                      [maxLength]="reasonMaxLength"
+                      [(value)]="store.reason"
+                    />
+                    <div class="controls">
+                      <button pbButton type="submit" [disabled]="busy || !hasReason()">
+                        {{ store.busy() === erasure.id ? "Working…" : "Refuse the deletion" }}
+                      </button>
+                      <button
+                        pbButton
+                        type="button"
+                        variant="ghost"
+                        [disabled]="busy"
+                        (click)="store.back()"
+                      >
+                        Keep it open
+                      </button>
+                    </div>
+                  </form>
+                }
+                @default {
+                  <div class="controls">
+                    <button
+                      pbButton
+                      type="button"
+                      [disabled]="busy"
+                      (click)="store.confirm({ id: erasure.id, action: 'now' })"
+                    >
+                      Delete now
+                    </button>
+                    <button
+                      pbButton
+                      type="button"
+                      variant="ghost"
+                      [disabled]="busy"
+                      (click)="store.letItRun(erasure.id)"
+                    >
+                      Let it run
+                    </button>
+                    <button
+                      pbButton
+                      type="button"
+                      variant="ghost"
+                      [disabled]="busy"
+                      (click)="store.confirm({ id: erasure.id, action: 'refuse' })"
+                    >
+                      Refuse…
+                    </button>
+                  </div>
+                }
+              }
+            }
+          </article>
+        } @empty {
+          <p pbDescription>Nobody has asked for their data to be deleted.</p>
+        }
+      } @else {
+        <p pbDescription>Loading…</p>
+      }
+      <pb-notice-region [notice]="store.notice()" />
+    </pb-card>
+  `,
+  styles: `
+    :host {
+      display: block;
     }
-  });
 
-export const DecideErasure = Command.define("DecideErasure", {
-  args: { id: Schema.Finite, decision: Decision },
-  messages: [Message.SucceededDecideErasure, Message.FailedDecideErasure],
-  execute: ({ id, decision }) =>
-    decided(id, decision).pipe(
-      Effect.as(Message.SucceededDecideErasure({ decision })),
-      Effect.catchTag("ErasureNotFound", () =>
-        Effect.succeed(Message.FailedDecideErasure({ why: "already_decided" })),
-      ),
-      Effect.catch((failure) =>
-        Effect.succeed(
-          Message.FailedDecideErasure({
-            why: isUnanswered(failure) ? "unanswered" : "unreachable",
-          }),
-        ),
-      ),
-    ),
-});
+    article {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--color-border);
+    }
 
-type UpdateReturn = Update.Return<Model, Message, Resources>;
+    p {
+      margin: 0;
+    }
+  `,
+})
+export class ErasureAdmin {
+  protected readonly store = inject(ErasureStore);
 
-const decide = (model: Model, id: number, decision: Decision): UpdateReturn =>
-  Option.isSome(model.busy)
-    ? { model }
-    : {
-        model: modifyFields(model, { busy: () => Option.some(id), notice: () => Option.none() }),
-        commands: [DecideErasure({ id, decision })],
-      };
+  protected readonly hasReason = computed(() => this.store.reason().trim() !== "");
 
-const refreshedCases = (cases: Model["cases"]): Model["cases"] =>
-  Option.match(AsyncData.getData(cases), {
-    onNone: () => CasesData.Loading(),
-    onSome: (data) => CasesData.Refreshing({ data }),
-  });
+  protected readonly grounds = GROUNDS;
 
-export const refresh = (model: Model): UpdateReturn => ({
-  model: modifyFields(model, { cases: refreshedCases }),
-  commands: [FetchCases()],
-});
+  protected readonly groundOf = groundOf;
 
-const withoutDraft = (model: Model): Model =>
-  modifyFields(model, {
-    confirming: () => Option.none(),
-    ground: () => "legal_obligation",
-    reason: () => "",
-  });
+  protected readonly reasonRows = REASON_ROWS;
 
-const settle = (model: Model, shown: NoticeContent): UpdateReturn =>
-  refresh(
-    modifyFields(model, {
-      busy: () => Option.none(),
-      notice: () => Option.some(shown),
-    }),
-  );
+  protected readonly reasonMaxLength = REASON_MAX_LENGTH;
 
-const noticeFor = (decision: Decision): NoticeContent => {
-  switch (decision.kind) {
-    case "now":
-      return NOTED_NOW;
-    case "seen":
-      return NOTED_SEEN;
-    case "refuse":
-      return NOTED_REFUSED;
+  protected readonly timeOf = officeTime;
+
+  protected readonly standingOf = describeStanding;
+
+  protected inventoryOf(erasure: ErasureCase): ReadonlyArray<string> {
+    return describeInventory(erasure.inventory);
   }
-};
 
-export const update = (model: Model, message: Message) =>
-  Message.match<UpdateReturn>(message, {
-    SucceededFetchCases: ({ cases }) => ({
-      model: modifyFields(model, { cases: () => CasesData.Success({ data: cases }) }),
-    }),
+  protected confirmingOf(erasure: ErasureCase): "now" | "refuse" | null {
+    const confirming = this.store.confirming();
 
-    FailedFetchCases: ({ reason }) => ({
-      model: modifyFields(model, { cases: () => CasesData.Failure({ error: reason }) }),
-    }),
+    return confirming?.id === erasure.id ? confirming.action : null;
+  }
 
-    ClickedConfirm: ({ confirming }) => ({
-      model: modifyFields(withoutDraft(model), { confirming: () => Option.some(confirming) }),
-    }),
-
-    ClickedBack: () => ({ model: withoutDraft(model) }),
-
-    ClickedDeleteNow: ({ id }) => decide(model, id, { kind: "now" }),
-
-    ClickedLetItRun: ({ id }) => decide(model, id, { kind: "seen" }),
-
-    UpdatedGround: ({ value }) => ({
-      model: modifyFields(model, { ground: () => groundOf(value) }),
-    }),
-
-    UpdatedReason: ({ value }) => ({ model: modifyFields(model, { reason: () => value }) }),
-
-    SubmittedRefusal: ({ id }) => {
-      const reason = String.trim(model.reason);
-
-      return reason === ""
-        ? { model }
-        : decide(model, id, { kind: "refuse", ground: model.ground, reason });
-    },
-
-    SucceededDecideErasure: ({ decision }) => settle(withoutDraft(model), noticeFor(decision)),
-
-    FailedDecideErasure: ({ why }) =>
-      Match.value(why).pipe(
-        Match.when("already_decided", () => settle(withoutDraft(model), ALREADY_DECIDED)),
-        Match.when("unanswered", () => settle(withoutDraft(model), NOT_SURE)),
-        Match.when("unreachable", () => settle(model, UNREACHABLE)),
-        Match.exhaustive,
-      ),
-  });
-
-const isConfirming = (model: Model, id: number, action: "now" | "refuse"): boolean =>
-  Option.exists(
-    model.confirming,
-    (confirming) => confirming.id === id && confirming.action === action,
-  );
-
-const workingLabel = (model: Model, id: number, idle: string): string =>
-  Option.exists(model.busy, (busy) => busy === id) ? "Working…" : idle;
-
-const confirmNowView = (model: Model, id: number, h: HtmlBuilder<Message>): Html =>
-  confirmBox(h, {
-    isDanger: true,
-    children: [
-      h.p(
-        [h.Class("text-body-sm")],
-        ["This runs the deletion within a minute, and it can't be undone."],
-      ),
-      h.div(
-        [h.Class("controls")],
-        [
-          button(h, {
-            label: [workingLabel(model, id, "Delete now")],
-            onClick: Message.ClickedDeleteNow({ id }),
-            isDisabled: Option.isSome(model.busy),
-          }),
-          button(h, {
-            label: ["Back"],
-            variant: "ghost",
-            onClick: Message.ClickedBack(),
-            isDisabled: Option.isSome(model.busy),
-          }),
-        ],
-      ),
-    ],
-  });
-
-const refuseView = (model: Model, id: number, h: HtmlBuilder<Message>): Html =>
-  confirmBox(h, {
-    isDanger: true,
-    onSubmit: Message.SubmittedRefusal({ id }),
-    children: [
-      selectField(h, {
-        id: `ground-${id}`,
-        label: "Ground",
-        options: GROUNDS,
-        value: model.ground,
-        onChange: (value) => Message.UpdatedGround({ value }),
-      }),
-      textField(h, {
-        id: `reason-${id}`,
-        label: "Why it has to be kept. This goes to them, word for word.",
-        value: model.reason,
-        onInput: (value) => Message.UpdatedReason({ value }),
-        isMultiline: true,
-        rows: REASON_ROWS,
-        maxLength: REASON_MAX_LENGTH,
-        isRequired: true,
-        isCountHidden: true,
-        isLabelStrong: true,
-      }),
-      h.div(
-        [h.Class("controls")],
-        [
-          button(h, {
-            label: [workingLabel(model, id, "Refuse the deletion")],
-            isSubmit: true,
-            isDisabled: Option.isSome(model.busy) || String.trim(model.reason) === "",
-          }),
-          button(h, {
-            label: ["Keep it open"],
-            variant: "ghost",
-            onClick: Message.ClickedBack(),
-            isDisabled: Option.isSome(model.busy),
-          }),
-        ],
-      ),
-    ],
-  });
-
-const actionsView = (model: Model, id: number, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [h.Class("controls")],
-    [
-      button(h, {
-        label: ["Delete now"],
-        onClick: Message.ClickedConfirm({ confirming: { id, action: "now" } }),
-        isDisabled: Option.isSome(model.busy),
-      }),
-      button(h, {
-        label: ["Let it run"],
-        variant: "ghost",
-        onClick: Message.ClickedLetItRun({ id }),
-        isDisabled: Option.isSome(model.busy),
-      }),
-      button(h, {
-        label: ["Refuse…"],
-        variant: "ghost",
-        onClick: Message.ClickedConfirm({ confirming: { id, action: "refuse" } }),
-        isDisabled: Option.isSome(model.busy),
-      }),
-    ],
-  );
-
-const decisionView = (model: Model, erasure: ErasureCase, h: HtmlBuilder<Message>): Html => {
-  if (erasure.decision !== null) return h.empty;
-
-  if (isConfirming(model, erasure.id, "now")) return confirmNowView(model, erasure.id, h);
-
-  if (isConfirming(model, erasure.id, "refuse")) return refuseView(model, erasure.id, h);
-
-  return actionsView(model, erasure.id, h);
-};
-
-const caseView = (model: Model, erasure: ErasureCase, h: HtmlBuilder<Message>): Html =>
-  h.keyed("article")(
-    globalThis.String(erasure.id),
-    [h.Class("case"), h.AriaLabelledBy(`case-${erasure.id}`)],
-    [
-      h.h3(
-        [h.Id(`case-${erasure.id}`), h.Class("text-body label")],
-        [
-          erasure.displayName ?? "A member",
-          h.span(
-            [h.Class("text-body-sm muted")],
-            [`Discord ID ${erasure.userId} · request #${erasure.id}`],
-          ),
-        ],
-      ),
-      description(h, [
-        `Asked on ${officeTime(erasure.requestedAt)}. Unless someone acts, it's deleted on ${officeTime(erasure.dueAt)}. ${describeStanding(erasure)}`,
-      ]),
-      description(h, [
-        "Under Article 17 of the GDPR this is their right. Refusing needs one of two grounds: a legal obligation to keep the data, or an ongoing legal claim that needs it. The reason goes to them word for word, with their right to complain to a data protection authority.",
-      ]),
-      h.h4([h.Class("text-body-sm label")], ["What will be deleted"]),
-      h.ul(
-        [h.Class("text-body-sm bullets")],
-        Array.map(describeInventory(erasure.inventory), (line) => h.li([], [line])),
-      ),
-      decisionView(model, erasure, h),
-    ],
-  );
-
-const casesView = (model: Model, cases: ReadonlyArray<ErasureCase>, h: HtmlBuilder<Message>) => [
-  ...(cases.length === 0
-    ? [description(h, ["Nobody has asked for their data to be deleted."])]
-    : []),
-  ...Array.map(cases, (erasure) => caseView(model, erasure, h)),
-];
-
-const loading = (h: HtmlBuilder<Message>) => [description(h, ["Loading…"])];
-
-export const view = Submodel.defineView<Model, Message>((model, h) =>
-  card(h, [
-    eyebrow(h, { text: "Deletion requests" }),
-    ...AsyncData.match(model.cases, {
-      onIdle: () => loading(h),
-      onLoading: () => loading(h),
-      onFailure: (reason) => [
-        notice(h, { kind: "error", text: `Couldn't load the deletion requests: ${reason}` }),
-      ],
-      onRefreshing: (cases) => casesView(model, cases, h),
-      onStale: ({ data }) => casesView(model, data, h),
-      onSuccess: (cases) => casesView(model, cases, h),
-    }),
-    noticeRegion(h, model.notice),
-  ]),
-);
+  protected refuse(event: Event, erasure: ErasureCase): void {
+    event.preventDefault();
+    this.store.refuse(erasure.id);
+  }
+}

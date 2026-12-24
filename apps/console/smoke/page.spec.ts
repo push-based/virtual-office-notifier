@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 const CLIENT = join(import.meta.dirname, "../dist/client");
 
-const SCRIPT_BUDGET_KB = 220;
+const SCRIPT_BUDGET_KB = 160;
 
 const STARTUP_SCRIPT = /<(?:script[^>]+src|link[^>]+rel="modulepreload"[^>]+href)="\/([^"]+\.js)"/g;
 
@@ -160,7 +160,7 @@ describe("the built page", () => {
     const { page, errors } = await openPage();
 
     await expect.poll(() => page.getByRole("heading", { name: "Couldn't start" }).count()).toBe(1);
-    expect(await page.getByRole("tab").allTextContents()).toEqual([
+    expect(await page.getByRole("tab").allInnerTexts()).toEqual([
       "Now",
       "History",
       "Stats",
@@ -175,7 +175,7 @@ describe("the built page", () => {
     const { page } = await openPage({ javaScript: false });
 
     expect(await page.getByRole("heading", { name: "Connecting…" }).count()).toBe(1);
-    expect(await page.getByRole("tab").allTextContents()).toEqual([
+    expect(await page.getByRole("tab").allInnerTexts()).toEqual([
       "Now",
       "History",
       "Stats",
@@ -201,7 +201,7 @@ describe("the built page", () => {
 
   it("still starts when the page arrives without its rendered first screen", async () => {
     const rendered = await readFile(join(CLIENT, "index.html"), "utf8");
-    const unrendered = rendered.replace(/<main[\s\S]*<\/main>/, '<div id="root"></div>');
+    const unrendered = rendered.replace(/<app-root[\s\S]*<\/app-root>/, "<app-root></app-root>");
     const page = await browser.newPage();
     const errors: Array<string> = [];
 
@@ -218,7 +218,8 @@ describe("the built page", () => {
     );
     await page.goto(`http://127.0.0.1:${portOf(server)}/`);
 
-    expect(unrendered).not.toContain("data-foldkit-app");
+    expect(rendered).toContain("ng-server-context");
+    expect(unrendered).not.toContain("ng-server-context");
     await expect.poll(() => page.getByRole("heading", { name: "Couldn't start" }).count()).toBe(1);
     expect(errors).toEqual([]);
 
@@ -234,7 +235,7 @@ describe("the built page", () => {
     await expect
       .poll(() => page.getByRole("tab", { name: "History" }).getAttribute("aria-selected"))
       .toBe("true");
-    expect(await page.evaluate("document.activeElement?.textContent")).toBe("History");
+    expect(await page.evaluate("document.activeElement?.innerText")).toBe("History");
     expect(await page.evaluate("getComputedStyle(document.body).fontFamily")).toContain("Geist");
 
     await page.close();

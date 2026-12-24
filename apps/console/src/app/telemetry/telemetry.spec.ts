@@ -1,83 +1,88 @@
+import { ApplicationRef, ErrorHandler } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
 import * as Sentry from "@sentry/browser";
-import { afterEach, describe, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
-import type { Telemetry } from "office-domain/Telemetry";
+import type { Telemetry as TelemetryConfig } from "office-domain/wire";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { answeringOnce, type FakeAnswer } from "../fakes.ts";
-import { reportCrash, sentryOptionsFor, startTelemetry } from "./telemetry.ts";
+import { appConfig } from "../app.config.ts";
+import { provideFakeSession } from "../testing/fake-session.ts";
+import { sentryOptionsFor, Telemetry } from "./telemetry.ts";
 
-const telemetry: Telemetry = {
+const config: TelemetryConfig = {
   dsn: "https://public@o1.ingest.sentry.io/42",
   environment: "production",
   release: "abc123",
 };
 
-const serving = (answer: FakeAnswer) => answeringOnce(() => answer);
+const starting = (answer: TelemetryConfig | null) => {
+  const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(Response.json(answer)));
 
-afterEach(() => Sentry.close());
+  vi.stubGlobal("fetch", fetch);
+  TestBed.configureTestingModule({
+    providers: [...appConfig.providers, provideFakeSession()],
+  });
+  TestBed.inject(Telemetry).start();
+
+  return fetch;
+};
 
 describe("the telemetry", () => {
-  it.effect("sends nothing when the Worker has no DSN", () =>
-    Effect.gen(function* () {
-      yield* startTelemetry;
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    await Sentry.close();
+  });
 
-      expect(Sentry.getClient()).toBeUndefined();
-    }).pipe(Effect.provide(serving({ body: null }))),
-  );
+  it("starts nothing and drops what's reported when the Worker has no DSN", async () => {
+    const send = vi.fn();
+    const fetch = starting(null);
 
-  it.effect("sends nothing when the Worker can't say where to", () =>
-    Effect.gen(function* () {
-      yield* startTelemetry;
+    TestBed.inject(Telemetry).report(send);
+    await TestBed.inject(ApplicationRef).whenStable();
 
-      expect(Sentry.getClient()).toBeUndefined();
-    }).pipe(Effect.provide(serving({ status: 503 }))),
-  );
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
+    expect(Sentry.getClient()).toBeUndefined();
+  });
 
-  it.effect("starts Sentry with what the Worker serves, without console breadcrumbs", () =>
-    Effect.gen(function* () {
-      yield* startTelemetry;
+  it("starts Sentry with what the Worker serves, without console breadcrumbs", async () => {
+    starting(config);
+    await vi.waitFor(() => expect(Sentry.getClient()).toBeDefined());
 
-      expect(Sentry.getClient()?.getOptions()).toMatchObject({
-        dsn: telemetry.dsn,
-        environment: "production",
-        release: "abc123",
-        tunnel: "/api/sentry",
-        dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [] },
+    const client = Sentry.getClient();
+
+    expect(client?.getOptions()).toMatchObject({
+      dsn: config.dsn,
+      environment: "production",
+      release: "abc123",
+      tunnel: "/api/sentry",
+      dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [] },
+    });
+    expect(client?.getIntegrationByName("BrowserTracing")).toBeDefined();
+    expect(client?.getIntegrationByName("Console")).toBeUndefined();
+  });
+
+  it("reports what went wrong before Sentry had started", async () => {
+    const log = vi.spyOn(console, "error").mockReturnValue(undefined);
+    const crash = new Error("The page caught fire");
+    const reported: Array<string | undefined> = [];
+
+    starting(config);
+    TestBed.inject(ErrorHandler).handleError(crash);
+    TestBed.inject(Telemetry).report((sentry) => {
+      sentry.addEventProcessor((event) => {
+        reported.push(event.message ?? event.exception?.values?.[0]?.value);
+
+        return event;
       });
-      expect(Sentry.getClient()?.getIntegrationByName("BrowserTracing")).toBeDefined();
-      expect(Sentry.getClient()?.getIntegrationByName("Console")).toBeUndefined();
-    }).pipe(Effect.provide(serving({ body: telemetry }))),
-  );
+      sentry.captureException(new Error("Reported later"));
+    });
 
-  it.effect("reports a crash through the Worker", () =>
-    Effect.gen(function* () {
-      const sentTo: Array<string> = [];
-      const errors: Array<string | undefined> = [];
-
-      Sentry.init({
-        ...sentryOptionsFor(Sentry, telemetry),
-        transport: (options) =>
-          Sentry.createTransport(options, () => {
-            sentTo.push(options.url);
-
-            return Promise.resolve({});
-          }),
-        beforeSend: (event) => {
-          errors.push(event.exception?.values?.[0]?.value);
-
-          return event;
-        },
-      });
-
-      yield* Effect.promise(() => reportCrash(new Error("The page caught fire")));
-      yield* Effect.promise(() => Sentry.flush(2000));
-
-      expect(errors).toEqual(["The page caught fire"]);
-      expect(new Set(sentTo)).toEqual(new Set(["/api/sentry"]));
-    }),
-  );
+    await vi.waitFor(() => expect(reported).toContain("Reported later"));
+    expect(log).toHaveBeenCalled();
+  });
 
   it("leaves the release out when the Worker has none", () => {
-    expect(sentryOptionsFor(Sentry, { ...telemetry, release: null }).release).toBeUndefined();
+    expect(sentryOptionsFor(Sentry, { ...config, release: null }).release).toBeUndefined();
   });
 });

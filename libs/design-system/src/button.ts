@@ -1,76 +1,135 @@
-import { Button } from "@foldkit/ui";
-import { Array } from "effect";
-import type { Html, HtmlBuilder } from "foldkit/html";
-
-import type { Content } from "./content.ts";
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Renderer2,
+  booleanAttribute,
+  inject,
+  input,
+} from "@angular/core";
 
 export type ButtonVariant = "primary" | "ghost" | "tertiary";
 
 export type ButtonSize = "md" | "lg";
 
-export interface ButtonConfig<Message> {
-  readonly label: ReadonlyArray<Content>;
-  readonly onClick?: Message;
-  readonly variant?: ButtonVariant;
-  readonly size?: ButtonSize;
-  readonly isFullWidth?: boolean;
-  readonly isDisabled?: boolean;
-  readonly isBusy?: boolean;
-  readonly isSubmit?: boolean;
-  readonly className?: string;
-}
+@Component({
+  selector: "button[pbButton]",
+  template: `<ng-content />`,
+  styles: `
+    :host {
+      appearance: none;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      font-family: var(--font-sans);
+      background-color: var(--btn-bg);
+      color: var(--btn-color);
+      border: var(--btn-border, none);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--btn-shadow, var(--shadow-sm));
+      font-size: 0.875rem;
+      font-weight: 600;
+      line-height: 1.25rem;
+      padding: var(--space-2-5) var(--space-4);
+      transition:
+        background-color 0.2s ease-out,
+        color 0.2s ease-out,
+        box-shadow 0.2s ease-out,
+        border-color 0.2s ease-out,
+        column-gap 0.2s ease-out;
+    }
 
-const classOf = <Message>(config: ButtonConfig<Message>): string =>
-  Array.join(
-    [
-      "pb-btn",
-      `pb-btn-${config.variant ?? "primary"}`,
-      ...(config.size === "lg" ? ["pb-btn-lg"] : []),
-      ...(config.isFullWidth === true ? ["pb-btn-full"] : []),
-      ...(config.className === undefined ? [] : [config.className]),
-    ],
-    " ",
-  );
+    :host(:hover) {
+      background-color: var(--btn-bg-hover, var(--btn-bg));
+      color: var(--btn-color-hover, var(--btn-color));
+    }
 
-export const button = <Message>(h: HtmlBuilder<Message>, config: ButtonConfig<Message>): Html => {
-  const toView = (attributes: Button.ButtonAttributes<Message>): Html =>
-    h.button(
-      [
-        ...attributes.button,
-        h.Class(classOf(config)),
-        ...(config.isBusy === undefined ? [] : [h.AriaBusy(config.isBusy)]),
-      ],
-      config.label,
+    :host(:focus-visible) {
+      outline: none;
+      box-shadow: var(--btn-shadow-focus, var(--shadow-focus));
+    }
+
+    :host(.lg) {
+      font-size: 1rem;
+      font-weight: 500;
+      line-height: 1.5rem;
+    }
+
+    :host(.primary) {
+      --btn-bg: var(--color-primary-600);
+      --btn-bg-hover: var(--color-primary-700);
+      --btn-color: #ffffff;
+    }
+
+    :host(.ghost) {
+      --btn-bg: var(--color-primary-50);
+      --btn-bg-hover: var(--color-primary-25);
+      --btn-color: var(--color-neutral-600);
+      --btn-color-hover: var(--color-neutral-900);
+      --btn-border: 1px solid var(--color-neutral-300);
+      --btn-shadow-focus: var(--shadow-focus-neutral);
+    }
+
+    :host(.tertiary) {
+      --btn-bg: transparent;
+      --btn-shadow: none;
+      --btn-color: var(--color-neutral-600);
+      --btn-color-hover: var(--color-neutral-800);
+      padding: 0;
+      font-weight: 500;
+    }
+
+    :host(.tertiary:hover) {
+      column-gap: var(--space-2);
+    }
+
+    :host(.full) {
+      width: 100%;
+      justify-content: center;
+    }
+
+    :host([aria-disabled="true"]) {
+      --btn-bg-hover: var(--btn-bg);
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  `,
+  host: {
+    "[class]": "variant()",
+    "[class.lg]": "size() === 'lg'",
+    "[class.full]": "fullWidth()",
+    "[attr.aria-disabled]": "disabled() || null",
+    "[attr.aria-busy]": "busy()",
+  },
+})
+export class PbButton {
+  readonly variant = input<ButtonVariant>("primary");
+
+  readonly size = input<ButtonSize>("md");
+
+  readonly fullWidth = input(false, { transform: booleanAttribute });
+
+  readonly disabled = input(false, { transform: booleanAttribute });
+
+  readonly busy = input<boolean | null>(null);
+
+  constructor() {
+    const stopListening = inject(Renderer2).listen(
+      inject(ElementRef).nativeElement,
+      "click",
+      (event: Event) => this.swallowWhileDisabled(event),
+      { capture: true },
     );
 
-  const type = config.isSubmit === true ? "submit" : "button";
-  const isDisabled = config.isDisabled === true;
-
-  if (config.onClick === undefined) {
-    return Button.view({ toView, type, isDisabled }, h);
-  } else {
-    return Button.view({ toView, type, isDisabled, onClick: config.onClick }, h);
+    inject(DestroyRef).onDestroy(stopListening);
   }
-};
 
-export interface BlockButtonConfig<Message> {
-  readonly onClick: Message;
-  readonly className: string;
-  readonly children: ReadonlyArray<Content>;
+  private swallowWhileDisabled(event: Event): void {
+    if (!this.disabled()) return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
 }
-
-export const blockButton = <Message>(
-  h: HtmlBuilder<Message>,
-  config: BlockButtonConfig<Message>,
-): Html =>
-  Button.view(
-    {
-      onClick: config.onClick,
-      toView: (attributes) =>
-        h.button(
-          [...attributes.button, h.Class(`pb-block-button ${config.className}`)],
-          config.children,
-        ),
-    },
-    h,
-  );

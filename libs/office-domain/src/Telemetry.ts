@@ -1,8 +1,6 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
-export const TUNNEL_PATH = "/api/sentry";
-
 export const Telemetry = Schema.Struct({
   dsn: Schema.String,
   environment: Schema.String,

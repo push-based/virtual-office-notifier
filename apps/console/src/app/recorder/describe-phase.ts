@@ -1,6 +1,6 @@
-import { formatElapsed, formatTimeLeft, formatTimeSince } from "../time/duration.ts";
+import type { RecordingPause, RunningRecording } from "office-domain/wire";
 
-import type { RecordingPause, RunningRecording } from "office-domain/RecordingRequest";
+import { formatElapsed, formatTimeLeft, formatTimeSince } from "../time/duration.ts";
 
 export type OfficePhase =
   | { readonly kind: "failed"; readonly reason: string }

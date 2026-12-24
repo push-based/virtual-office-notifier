@@ -4,6 +4,9 @@ import type * as History from "./Recording.ts";
 import type * as Edits from "./RecordingEdit.ts";
 import type * as Schemas from "./RecordingRequest.ts";
 import type * as SignIn from "./SignInApi.ts";
+import type * as Observed from "./Telemetry.ts";
+
+export type Telemetry = typeof Observed.Telemetry.Encoded;
 
 export type RequestAction = typeof Schemas.RequestAction.Encoded;
 
@@ -127,6 +130,10 @@ export type ErasureInventory = typeof Consent.ErasureInventory.Encoded;
 export type ErasureCase = typeof Consent.ErasureCase.Encoded;
 
 export type ErasureRefusal = typeof Consent.ErasureRefusal.Encoded;
+
+export const TUNNEL_PATH = "/api/sentry";
+
+export const OFFICE_UTC_OFFSET_MS = 2 * 60 * 60 * 1000;
 
 export const CONSENT_NOTICE_VERSION = 1;
 

@@ -1,7 +1,6 @@
 import { fileURLToPath } from "node:url";
 
 import { strict as effectStrict } from "@effect/tsgo/oxlint-presets";
-import foldkit from "@foldkit/oxlint-plugin";
 import { defineConfig } from "vite-plus";
 
 const plugin = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -21,14 +20,12 @@ export default defineConfig({
       ".pi/**",
       ".roo/**",
       ".windsurf/**",
-      "repos/**",
       "tools/oxlint/anti-slop/**",
     ],
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
       { name: "anti-slop", specifier: plugin("./tools/oxlint/anti-slop/index.ts") },
       { name: "anti-slop-effect", specifier: plugin("./tools/oxlint/anti-slop/effect/index.ts") },
-      { name: "foldkit", specifier: "@foldkit/oxlint-plugin" },
     ],
     options: {
       typeAware: true,
@@ -66,10 +63,9 @@ export default defineConfig({
       {
         files: [
           "apps/bot/**",
-          "apps/console/src/**",
+          "apps/console/src/app/dev/**",
           "apps/console/worker/**",
           "libs/activity-sign-in/**",
-          "libs/design-system/**",
           "libs/office-domain/**",
           "libs/recording-requests/**",
         ],
@@ -122,10 +118,9 @@ export default defineConfig({
         },
       },
       {
-        files: ["apps/console/src/**", "libs/design-system/**"],
-        rules: foldkit.configs.recommended.rules,
+        files: ["apps/console/src/app/dev/**"],
+        rules: { "effecttsgo/global-fetch": "off" },
       },
-      ...foldkit.configs.recommended.overrides,
       {
         files: ["libs/office-domain/src/**"],
         rules: {
@@ -181,10 +176,6 @@ export default defineConfig({
         files: ["**/test/**", "**/*.spec.ts", "**/scripts/**", "apps/bot/src/main.ts"],
         rules: { "effecttsgo/strict-effect-provide": "off" },
       },
-      {
-        files: ["apps/console/src/app/resources.ts"],
-        rules: { "effecttsgo/global-fetch": "off" },
-      },
     ],
   },
   fmt: {
@@ -194,7 +185,6 @@ export default defineConfig({
       "pnpm-lock.yaml",
       "**/dist/**",
       "**/.wrangler/**",
-      "repos/**",
     ],
   },
   staged: {

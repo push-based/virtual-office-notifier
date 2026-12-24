@@ -1,6 +1,8 @@
 import { DateTime, Schema } from "effect";
 
-export const OFFICE_TIME_ZONE = DateTime.zoneMakeOffset(2 * 60 * 60 * 1000);
+import { OFFICE_UTC_OFFSET_MS } from "./Wire.ts";
+
+export const OFFICE_TIME_ZONE = DateTime.zoneMakeOffset(OFFICE_UTC_OFFSET_MS);
 
 export const StatsRange = Schema.Literals(["week", "month", "all"]);
 
