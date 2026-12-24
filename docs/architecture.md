@@ -79,7 +79,7 @@ Everything the bot does lives in [`apps/bot/src/`](../apps/bot/src). The top lev
 | [`JoinHistory.ts`](../apps/bot/src/office/JoinHistory.ts)           | A short, timed history of each voice join for Sentry, built from the library's events rather than its debug output, which carries the voice token.                             |
 | [`VoiceObservation.ts`](../apps/bot/src/office/VoiceObservation.ts) | Decides which voice-state updates are worth recording.                                                                                                                         |
 | [`VoiceEffect.ts`](../apps/bot/src/office/VoiceEffect.ts)           | Soundboard sounds and emoji, and which ones are worth recording.                                                                                                               |
-| [`Holidays.ts`](../apps/bot/src/office/Holidays.ts)                 | The holidays the bot knows, which of them are days off, and what each one's greeting says.                                                                                     |
+| [`Holidays.ts`](../apps/bot/src/office/Holidays.ts)                 | The holidays the bot knows, which of them are days off, the tone each calls for, and what the AI model is told about it.                                                       |
 | [`Easter.ts`](../apps/bot/src/office/Easter.ts)                     | When Western and Orthodox Easter fall.                                                                                                                                         |
 | [`OfficeTime.ts`](../apps/bot/src/office/OfficeTime.ts)             | Office time: the UTC+2 zone, the office day and week, office hours and the office clock.                                                                                       |
 
@@ -96,15 +96,17 @@ Everything the bot does lives in [`apps/bot/src/`](../apps/bot/src). The top lev
 
 **Announcing**, in [`apps/bot/src/announcing/`](../apps/bot/src/announcing): the announcements, the reminder, the holiday greetings and banter. Program uses its `index.ts`.
 
-| Module                                                              | Responsibility                                                                                                               |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| [`SlackNotifier.ts`](../apps/bot/src/announcing/SlackNotifier.ts)   | Posts the announcements, reminders, greetings and banter.                                                                    |
-| [`Announcement.ts`](../apps/bot/src/announcing/Announcement.ts)     | Builds each announcement, reminder and banter message, including the fixed phrasings.                                        |
-| [`HeadlineWriter.ts`](../apps/bot/src/announcing/HeadlineWriter.ts) | Asks the AI providers for a headline or banter and a button label, and checks the reply.                                     |
-| [`Reminder.ts`](../apps/bot/src/announcing/Reminder.ts)             | The weekday reminder schedule.                                                                                               |
-| [`Greeting.ts`](../apps/bot/src/announcing/Greeting.ts)             | The daily check for a holiday to greet.                                                                                      |
-| [`Banter.ts`](../apps/bot/src/announcing/Banter.ts)                 | When to post banter, which stretch of activity it covers, and the log the AI model reads.                                    |
-| [`QuietPosts.ts`](../apps/bot/src/announcing/QuietPosts.ts)         | Every morning, deletes the announcements, reminders and banter from before that day that nobody reacted to or replied under. |
+| Module                                                              | Responsibility                                                                                                                          |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| [`SlackNotifier.ts`](../apps/bot/src/announcing/SlackNotifier.ts)   | Posts the announcements, reminders, greetings and banter.                                                                               |
+| [`Announcement.ts`](../apps/bot/src/announcing/Announcement.ts)     | Builds each announcement, reminder and banter message, including the fixed phrasings.                                                   |
+| [`HeadlineWriter.ts`](../apps/bot/src/announcing/HeadlineWriter.ts) | Asks the AI providers for a headline or banter and a button label, and checks the reply.                                                |
+| [`Reminder.ts`](../apps/bot/src/announcing/Reminder.ts)             | The weekday reminder schedule.                                                                                                          |
+| [`Greeting.ts`](../apps/bot/src/announcing/Greeting.ts)             | The daily check for a holiday to greet.                                                                                                 |
+| [`GreetingWriter.ts`](../apps/bot/src/announcing/GreetingWriter.ts) | Asks the AI providers for a holiday greeting, and checks the reply.                                                                     |
+| [`HolidayTone.ts`](../apps/bot/src/announcing/HolidayTone.ts)       | What a playful, warm or solemn holiday means for the AI model.                                                                          |
+| [`Banter.ts`](../apps/bot/src/announcing/Banter.ts)                 | When to post banter, which stretch of activity it covers, and the log the AI model reads.                                               |
+| [`QuietPosts.ts`](../apps/bot/src/announcing/QuietPosts.ts)         | Every morning, deletes the announcements, reminders, greetings and banter from before that day that nobody reacted to or replied under. |
 
 **Answering in Slack**, in [`apps/bot/src/answering/`](../apps/bot/src/answering). Program uses its `index.ts`, which exports `ResponderLayer`.
 

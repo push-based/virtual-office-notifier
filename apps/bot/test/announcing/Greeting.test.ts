@@ -22,15 +22,16 @@ const greetingsFrom = Effect.fnUntraced(function* (start: string, count: number)
 });
 
 describe("greetings", () => {
-  it.effect("wishes people well once per festive day at 10:00 UTC+2, weekends included", () =>
+  it.effect("wishes people well once per holiday at 10:00 UTC+2, weekends included", () =>
     Effect.gen(function* () {
-      const greeted = yield* greetingsFrom("2027-12-23T00:00:00Z", 4);
+      const greeted = yield* greetingsFrom("2027-12-23T00:00:00Z", 5);
 
       assert.deepStrictEqual(
         Array.map(greeted, ({ at }) => DateTime.formatIso(at)),
         [
           "2027-12-24T08:00:00.000Z",
           "2027-12-25T08:00:00.000Z",
+          "2027-12-26T08:00:00.000Z",
           "2027-12-31T08:00:00.000Z",
           "2028-01-01T08:00:00.000Z",
         ],
@@ -38,18 +39,14 @@ describe("greetings", () => {
     }),
   );
 
-  it.effect("puts holidays that share a day into one greeting", () =>
+  it.effect("sends one greeting for holidays that share a day", () =>
     Effect.gen(function* () {
-      const [greeted] = yield* greetingsFrom("2027-12-25T00:00:00Z", 1);
+      const greeted = yield* greetingsFrom("2027-12-25T00:00:00Z", 2);
 
-      assert.deepStrictEqual(
-        greeted,
-        OfficeEvent.Greeting({
-          ...office,
-          at: DateTime.makeUnsafe("2027-12-25T08:00:00Z"),
-          text: "🎁 Merry Christmas, everyone! Wishing you good food and good company. 🕎 Happy Hanukkah to everyone celebrating!",
-        }),
-      );
+      assert.deepStrictEqual(greeted, [
+        OfficeEvent.Greeting({ ...office, at: DateTime.makeUnsafe("2027-12-25T08:00:00Z") }),
+        OfficeEvent.Greeting({ ...office, at: DateTime.makeUnsafe("2027-12-26T08:00:00Z") }),
+      ]);
     }),
   );
 });

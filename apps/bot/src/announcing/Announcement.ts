@@ -2,8 +2,8 @@ import { DateTime, Option, pipe, String } from "effect";
 
 import {
   holidayNames,
+  HeadlinedEvent,
   isDayOff,
-  OfficeEvent,
   type OfficeLocation,
   type SessionRecap,
 } from "../office/index.ts";
@@ -164,6 +164,21 @@ const emptiedVariants = (at: DateTime.Utc): Variants =>
 const holidayNote = (at: DateTime.Utc): ReadonlyArray<string> =>
   Option.toArray(Option.map(holidayNames(at), (holiday) => `🗓️ It's ${holiday}`));
 
+export const greetingMessage = (greeting: {
+  readonly text: string;
+  readonly model: string;
+}): SlackMessage => {
+  const text = escapeSlackText(greeting.text);
+
+  return {
+    text,
+    blocks: [
+      headline(text, Option.none()),
+      context(`✨ Greeting by ${escapeSlackText(greeting.model)}`, AI_DISCLAIMER),
+    ],
+  };
+};
+
 const banterMessage = (
   office: OfficeLocation,
   { template, button, model }: GeneratedHeadline,
@@ -184,11 +199,11 @@ const banterMessage = (
 // the same. Reminders ignore it and rotate by date instead, so every phrasing
 // comes up once before any repeats.
 export const formatMessage = (
-  event: OfficeEvent,
+  event: HeadlinedEvent,
   variant: number,
   generated: Option.Option<GeneratedHeadline> = Option.none(),
 ): Option.Option<SlackMessage> =>
-  OfficeEvent.$match(event, {
+  HeadlinedEvent.$match(event, {
     Opened: (member) => {
       const name = `*${escapeSlackText(member.displayName)}*`;
 
@@ -250,6 +265,5 @@ export const formatMessage = (
         ],
       });
     },
-    Greeting: ({ text }) => Option.some({ text, blocks: [headline(text, Option.none())] }),
     Banter: (office) => Option.map(generated, (written) => banterMessage(office, written)),
   });

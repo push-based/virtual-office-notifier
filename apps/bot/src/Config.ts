@@ -30,18 +30,18 @@ const modelList = (name: string, defaults: Array.NonEmptyReadonlyArray<string>) 
 // October 2026.
 export const DEFAULT_OPENROUTER_MODELS: Array.NonEmptyReadonlyArray<string> = [
   "openrouter/free",
+  "nvidia/nemotron-3.5-super-vl:free",
   "nvidia/nemotron-3-ultra-550b-a55b:free",
-  "nvidia/nemotron-3-super-120b-a12b:free",
 ];
 
 export const DEFAULT_OPENROUTER_BANTER_MODELS: Array.NonEmptyReadonlyArray<string> = [
+  "nvidia/nemotron-3.5-super-vl:free",
+  "z-ai/glm-5.3:free",
   "nvidia/nemotron-3-ultra-550b-a55b:free",
-  "nvidia/nemotron-3-super-120b-a12b:free",
 ];
 
 // All within Workers AI's free daily allocation.
 export const DEFAULT_CLOUDFLARE_MODELS: Array.NonEmptyReadonlyArray<string> = [
-  "@cf/nvidia/nemotron-3-120b-a12b",
   "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
   "@cf/google/gemma-4-26b-a4b-it",
 ];

@@ -65,7 +65,7 @@ export const program = Effect.gen(function* () {
           ? Effect.logInfo("Announced office event").pipe(
               Effect.annotateLogs({ outcome: "posted" }),
             )
-          : Effect.logInfo("Nothing to announce, no AI model wrote the banter").pipe(
+          : Effect.logInfo("Nothing to announce, no AI model wrote it").pipe(
               Effect.annotateLogs({ outcome: "skipped" }),
             ),
       ),

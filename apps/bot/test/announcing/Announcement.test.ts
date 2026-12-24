@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { OfficeEvent } from "../../src/office/OfficeEvent.ts";
 import {
   formatMessage,
+  greetingMessage,
   reminderHeadlines,
   weekdaysSinceEpoch,
 } from "../../src/announcing/Announcement.ts";
@@ -280,12 +281,21 @@ describe("formatMessage on a holiday", () => {
     });
   });
 
-  it("greets with nothing but the greeting: no button and no link to the office", () => {
-    const text = "🎁 Merry Christmas, everyone!";
+  it("greets with the escaped greeting and its credit: no button and no link to the office", () => {
+    const text = "🎁 Merry Christmas &lt;!channel&gt;!";
 
-    expect(announce(OfficeEvent.Greeting({ ...office, at: christmas, text }), 0)).toEqual({
+    expect(greetingMessage({ text: "🎁 Merry Christmas <!channel>!", model: "vendor/m" })).toEqual({
       text,
-      blocks: [{ type: "section", text: { type: "mrkdwn", text } }],
+      blocks: [
+        { type: "section", text: { type: "mrkdwn", text } },
+        {
+          type: "context",
+          elements: [
+            { type: "mrkdwn", text: "✨ Greeting by vendor/m" },
+            { type: "mrkdwn", text: "🤖 AI is a hallucination machine." },
+          ],
+        },
+      ],
     });
   });
 });

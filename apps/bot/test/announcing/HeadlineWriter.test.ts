@@ -230,7 +230,7 @@ describe("briefFor", () => {
   it("says nothing about holidays on an ordinary day", () => {
     const { prompt } = openedOn("2026-12-28");
 
-    assert.notInclude(prompt, "today. Mention it");
+    assert.notInclude(prompt, "Mention it by name");
     assert.include(prompt, "invites others to join. Refer to the person");
   });
 });

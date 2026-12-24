@@ -52,7 +52,7 @@ export type OfficeEvent = Data.TaggedEnum<{
     readonly recap: Option.Option<SessionRecap>;
   };
   Reminder: OfficeLocation & { readonly at: DateTime.Utc };
-  Greeting: OfficeLocation & { readonly at: DateTime.Utc; readonly text: string };
+  Greeting: OfficeLocation & { readonly at: DateTime.Utc };
   Banter: OfficeLocation &
     BanterContext & { readonly alreadyPostedOldestFirst: ReadonlyArray<PastBanter> };
 }>;

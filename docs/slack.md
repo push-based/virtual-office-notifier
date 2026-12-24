@@ -43,11 +43,11 @@ A [recording](recording.md#the-summary) also ends in a Slack post, with its summ
 | Opened   | The first person joins the empty office. Moving in from another voice channel counts as joining.                                                                                                                     |
 | Emptied  | The last person leaves. Moving to another voice channel counts as leaving. The recap is left out for an occupancy that was already under way when the bot started, since it missed the beginning.                    |
 | Reminder | Weekdays at 11:15 office time (UTC+2). It's a fixed offset, so it doesn't shift with daylight saving. Skipped on [days off](#holidays), and if the office wasn't found at startup, since there's nothing to link to. |
-| Greeting | At 10:00 office time on a festive holiday, weekends included. See [Holidays](#holidays).                                                                                                                             |
+| Greeting | At 10:00 office time on a holiday or an odd day somewhere in the world, weekends included. See [Holidays](#holidays).                                                                                                |
 | Banter   | At random, between 1 and 2½ hours apart, from 09:00 to 18:00 office time on weekdays, except [days off](#holidays), and at most 5 a day. See [Banter](#banter).                                                      |
 | Reply    | In the thread, when someone mentions the bot or Clef decides a reply under one of its posts wants an answer, 09:00 to 18:00 office time on weekdays. See [Answering in Slack](#answering-in-slack).                  |
 
-Only the first person in and the last person out are announced. Joins and leaves in between aren't, to keep the channel quiet. Announcements, reminders and banter that nobody reacted to or replied under are deleted the next morning, as [Tidying up](#tidying-up) describes. It only watches the one office and ignores bots, itself included. Mute, deafen and camera changes, soundboard sounds and emoji aren't announced, only [recorded](database.md#whats-recorded).
+Only the first person in and the last person out are announced. Joins and leaves in between aren't, to keep the channel quiet. Announcements, reminders, greetings and banter that nobody reacted to or replied under are deleted the next morning, as [Tidying up](#tidying-up) describes. It only watches the one office and ignores bots, itself included. Mute, deafen and camera changes, soundboard sounds and emoji aren't announced, only [recorded](database.md#whats-recorded).
 
 The bot counts whoever is already in the office at startup, so a restart mid-occupancy doesn't announce the office opening again.
 
@@ -57,19 +57,34 @@ The original design is in [issue #1](https://github.com/push-based/virtual-offic
 
 ## Holidays
 
-On a holiday nobody should be nudged into the office. The bot knows two kinds, listed in [`Holidays.ts`](../apps/bot/src/office/Holidays.ts):
+On a holiday nobody should be nudged into the office. The bot knows two kinds, all listed in [`Holidays.ts`](../apps/bot/src/office/Holidays.ts):
 
 - **Days off** are the 13 Austrian public holidays, plus Christmas Eve and New Year's Eve, which aren't public holidays but are kept quiet too. There's no reminder and no banter. Ordinary weekdays between them, like 28 to 30 December, are ordinary weekdays.
-- **Other major holidays around the world** aren't days off in Austria, so the reminder and banter carry on.
+- **Celebrations** are everything else worth a message: religious festivals from many faiths, national days and revolutions, and odd ones like World Octopus Day, Friday the 13th and Krampus Night. The reminder and banter carry on.
 
 **Greetings**
 
-At 10:00 office time on a festive holiday, the bot posts one greeting, without a button or a link to the office. The wording is fixed, never AI-written. Holidays that share a day share one post, such as Christmas Day and Hanukkah in 2027. These get one:
+At 10:00 office time on every one of them, weekends included, the bot posts one greeting, without a button or a link to the office. That's 65 to 70 a year. Holidays that share a day share one greeting.
 
-- Days off: New Year's Day, Labour Day, Austria's National Day, Christmas Eve, Christmas Day and New Year's Eve. The other days off are just quiet.
-- Around the world: Orthodox Christmas, Lunar New Year, Holi, Nowruz, Eid al-Fitr, Easter Sunday, Orthodox Easter, Eid al-Adha, Rosh Hashanah, the Mid-Autumn Festival, Diwali, Thanksgiving in the US and the first day of Hanukkah.
+An AI model writes it at that moment, from the holiday's name and the line or two about it in `Holidays.ts`. Nothing about the team is sent. Each holiday has a tone:
 
-A greeting is skipped if the bot is down at 10:00, or if the office wasn't found at startup.
+| Tone    | For                                                                            | What the model is told                                                           |
+| ------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Playful | Odd days, most national days, Christmas and New Year                           | Be properly funny and a little weird, but never mock a people, country or faith. |
+| Warm    | Religious festivals and serious anniversaries                                  | Be joyful with a light touch, and don't joke about the faith or its customs.     |
+| Solemn  | Days of mourning, fasting or remembrance: Good Friday, Yom Kippur, All Saints' | Be quiet and brief: no jokes, no exclamation marks, never "happy".               |
+
+- When holidays share a day, the gentler tone wins. On a solemn day, the others aren't mentioned at all.
+- A reply that mentions the office is thrown away and the next model is tried. So is one that says "happy" or "merry" or has an exclamation mark on a solemn day.
+- The models are the same as for [banter](#banter). If every one fails, nothing is posted. There's no fixed fallback.
+- Ashura is left out on purpose: it's deep mourning for some Muslims and a day of thanks for others, so one message can't suit both.
+- A greeting is skipped if the bot is down at 10:00, or if the office wasn't found at startup.
+
+To add a holiday, add a line to `Holidays.ts` with when it falls, its tone and what the model should know about it. To see what the model makes of it, run this from `apps/bot`. It asks one OpenRouter model once per date and never posts to Slack; without `--call-ai` it only prints the prompts:
+
+```bash
+GREETING_DATES=2027-10-08,2027-10-11 node --env-file=../../.env scripts/try-greeting.ts --call-ai
+```
 
 **Opened and emptied on a holiday**
 
@@ -78,17 +93,18 @@ These still go out, with a `🗓️ It's <holiday>` line, and the AI model is to
 **When the dates move**
 
 - Easter and the days counted from it are calculated.
-- Lunar New Year, the Mid-Autumn Festival, Nowruz, the Eids, Rosh Hashanah and Hanukkah come from the calendars in `Temporal`. `Intl.DateTimeFormat` has the same calendars, but puts Lunar New Year 2027 and 2030 a day off. Eid follows the Saudi Umm al-Qura calendar, so it can be a day off from countries that go by sighting the moon.
+- Lunar New Year, the Mid-Autumn Festival, Nowruz, the Eids, Rosh Hashanah, Hanukkah, Purim, Passover, Yom Kippur, Ramadan and Vesak come from the calendars in `Temporal`. `Intl.DateTimeFormat` has the same calendars, but puts Lunar New Year 2027 and 2030 a day off. Eid follows the Saudi Umm al-Qura calendar, so it can be a day off from countries that go by sighting the moon.
 - Holi and Diwali have no such calendar, so their dates are listed by hand, **up to 2030**. Add the next years to `Holidays.ts` before then, or they stop being greeted.
+- Vaisakhi and Songkran are kept on 14 and 13 April, though Vaisakhi can fall a day earlier. Vesak is on the full moon of the fourth Chinese lunar month, as in Singapore.
 
 ## Tidying up
 
 So the channel doesn't turn into a wall of bot posts, the bot deletes the ones nobody cared about. The design is in [issue #158](https://github.com/push-based/virtual-office-notifier/issues/158) for banter, and [issue #193](https://github.com/push-based/virtual-office-notifier/issues/193) for the rest.
 
-- Every day at 08:45 office time, weekends included, it looks at every Opened, Emptied, Reminder and Banter post of its own that's still in Slack and was posted before that day. Friday's are looked at on Saturday morning, and a morning the bot was down is caught up on the next one.
+- Every day at 08:45 office time, weekends included, it looks at every Opened, Emptied, Reminder, Greeting and Banter post of its own that's still in Slack and was posted before that day. Friday's are looked at on Saturday morning, and a morning the bot was down is caught up on the next one.
 - It asks Slack, not the database, about each one: `reactions.get` for its reactions and `conversations.replies` for how many replies its thread has. So reactions and replies that came while the bot was down count, and answering in Slack doesn't need to be on.
 - One with no reactions and no replies at all is deleted with `chat.delete`. A single reaction or reply from anyone keeps it, and a kept post is looked at again every morning, so it goes once its last reaction is taken back.
-- Holiday greetings, recording summaries and replies in threads are never deleted.
+- Recording summaries and replies in threads are never deleted.
 - Deleting it only takes it out of Slack. Its row in [`slack_posts`](database.md#whats-recorded) stays, text included, with `deleted_at` set, and the banter prompt still reads deleted banter, so the model still doesn't tell its story again.
 - If Slack fails on one, it's left in the channel with a `Couldn't tidy a post` warning, the others are still looked at, and it's tried again the next morning. Each run logs `Tidied the quiet posts` with how many it checked, deleted, kept and failed on.
 - It needs the [database](setup.md#database), like banter. Without it, nothing is deleted. It needs no extra Slack scopes.

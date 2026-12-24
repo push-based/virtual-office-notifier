@@ -167,7 +167,7 @@ describe("SlackHistory", () => {
   );
 
   it.effect(
-    "lists the announcements, reminders and banter still in Slack from before a time, oldest first",
+    "lists the announcements, reminders, greetings and banter still in Slack from before a time, oldest first",
     () =>
       Effect.gen(function* () {
         yield* ready;
@@ -195,6 +195,7 @@ describe("SlackHistory", () => {
         assert.deepStrictEqual(yield* history.tidiedPostsInSlackBefore(hours(14)), [
           { channel: "C-OFFICE", ts: "8.0" },
           { channel: "C-OFFICE", ts: "10.0" },
+          { channel: "C-OFFICE", ts: "10.7" },
           { channel: "C-OFFICE", ts: "12.0" },
           { channel: "C-OFFICE", ts: "13.0" },
         ]);

@@ -23,7 +23,8 @@ import {
   writeWithProviders,
 } from "../ai/index.ts";
 import { banterRequest } from "./Banter.ts";
-import { HeadlinedEvent, holidayNames, isDayOff } from "../office/index.ts";
+import { HeadlinedEvent, holidayNames, holidayTone, isDayOff } from "../office/index.ts";
+import { TONE_GUIDANCE } from "./HolidayTone.ts";
 import {
   banterExamples,
   emptiedHeadlines,
@@ -103,9 +104,9 @@ type HeadlineBrief = Brief<readonly [string, string]>;
 const holidayTask = (at: DateTime.Utc): ReadonlyArray<string> =>
   Option.toArray(
     Option.map(
-      holidayNames(at),
-      (holiday) =>
-        `It's ${holiday} today. Mention it by name in the headline, respectfully and without joking about it.`,
+      Option.all({ holiday: holidayNames(at), tone: holidayTone(at) }),
+      ({ holiday, tone }) =>
+        `It's ${holiday} today. Mention it by name in the headline. ${TONE_GUIDANCE[tone]}`,
     ),
   );
 

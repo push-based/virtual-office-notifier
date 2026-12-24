@@ -31,6 +31,7 @@ import { HttpApiMiddleware } from "effect/http-api";
 import { ActivityRecorder } from "../src/activity/ActivityRecorder.ts";
 import { BotPosts } from "../src/slack/BotPosts.ts";
 import { DiscordGateway, type TestGateway } from "../src/office/DiscordGateway.ts";
+import { GreetingWriter } from "../src/announcing/GreetingWriter.ts";
 import { HeadlineWriter } from "../src/announcing/HeadlineWriter.ts";
 import { HistoryUnavailable } from "../src/activity/OfficeHistory.ts";
 import { OfficeSeat } from "../src/office/OfficeSeat.ts";
@@ -151,6 +152,7 @@ export const makeFakeSlack = Effect.fnUntraced(function* (
   replies: ReadonlyArray<Reply>,
   headlines: Layer.Layer<HeadlineWriter> = HeadlineWriter.layerFixed,
   history?: Layer.Layer<SlackHistory>,
+  greetings: Layer.Layer<GreetingWriter> = GreetingWriter.layerNone,
 ) {
   const http = yield* makeFakeSlackHttp(replies);
   const fakeHistory = yield* makeFakeSlackHistory();
@@ -159,7 +161,7 @@ export const makeFakeSlack = Effect.fnUntraced(function* (
     Layer.provide(BotPosts.layer),
     Layer.provideMerge(SlackClient.layerNoDeps),
     Layer.provide(http.layer),
-    Layer.provide(headlines),
+    Layer.provide([headlines, greetings]),
     Layer.provide(history ?? fakeHistory.layer),
   );
 
@@ -213,6 +215,12 @@ export const makeFakeRecorder = Effect.fnUntraced(function* () {
     awaitRecorded: (count: number) => Queue.takeN(observed, count).pipe(Effect.asVoid),
   };
 });
+
+export const greetingWriter = (text: string) =>
+  Layer.succeed(
+    GreetingWriter,
+    GreetingWriter.of({ write: () => Effect.succeedSome({ text, model: "test/model" }) }),
+  );
 
 // A language model that answers with whatever `generateText` says, so tests can
 // script replies and see what each call was sent.
