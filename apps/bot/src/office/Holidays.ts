@@ -1,4 +1,4 @@
-import { Array, DateTime, Option } from "effect";
+import { Array, DateTime, Option, pipe } from "effect";
 
 import { orthodoxEaster, westernEaster } from "./Easter.ts";
 import { inOfficeTime } from "./OfficeTime.ts";
@@ -530,10 +530,12 @@ export const observedAt = (at: DateTime.Utc): ReadonlyArray<Holiday> => {
 };
 
 export const holidayTone = (at: DateTime.Utc): Option.Option<HolidayTone> =>
-  Option.orElse(
-    Array.findFirst(observedAt(at), ({ tone }) => tone !== "Playful"),
-    () => Array.head(observedAt(at)),
-  ).pipe(Option.map(({ tone }) => tone));
+  pipe(
+    observedAt(at),
+    Array.findFirst(({ tone }) => tone !== "Playful"),
+    Option.orElse(() => Array.head(observedAt(at))),
+    Option.map(({ tone }) => tone),
+  );
 
 export const holidayNames = (at: DateTime.Utc): Option.Option<string> =>
   Array.match(observedAt(at), {

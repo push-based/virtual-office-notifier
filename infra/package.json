@@ -9,10 +9,9 @@
     "@alchemy.run/github": "2.0.0-beta.85",
     "@distilled.cloud/gcp": "1.0.0-rc.18",
     "@effect/platform-node": "catalog:",
-    "@types/node": "26.6.5",
+    "@types/node": "26.6.12",
     "alchemy": "2.0.0-beta.85",
     "effect": "catalog:",
-    "typescript": "7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   }

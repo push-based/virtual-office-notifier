@@ -2,7 +2,6 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { foldkit } from "@foldkit/vite-plugin";
 import { defineConfig, lazyPlugins, type Plugin } from "vite-plus";
 
-import { typecheck } from "../../tools/vite-task/typecheck.ts";
 import { renderFirstScreen } from "./scripts/render-shell.ts";
 
 const renderingFirstScreen = (): Plugin => ({
@@ -54,9 +53,6 @@ export default defineConfig(({ mode }) => ({
   },
   run: {
     tasks: {
-      typecheck: typecheck(
-        "pnpm -w exec tsc --noEmit -p apps/console && pnpm -w exec tsc --noEmit -p apps/console/worker && pnpm -w exec tsc --noEmit -p apps/console/tsconfig.node.json",
-      ),
       build: {
         command: "vp build",
         cache: {

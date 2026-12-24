@@ -19,6 +19,7 @@
     "plugins": [
       {
         "name": "@effect/language-service",
+        "pipeableMinArgCount": 3,
         "allowedUnstableApis": [
           "@effect/ai-openai-compat",
           "@effect/ai-openrouter",
@@ -45,5 +46,5 @@
       }
     ]
   },
-  "include": ["*.ts", "tools/vite-task/*.ts"]
+  "include": ["*.ts"]
 }

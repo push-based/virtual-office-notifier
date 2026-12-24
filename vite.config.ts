@@ -4,8 +4,6 @@ import { strict as effectStrict } from "@effect/tsgo/oxlint-presets";
 import foldkit from "@foldkit/oxlint-plugin";
 import { defineConfig } from "vite-plus";
 
-import { typecheck } from "./tools/vite-task/typecheck.ts";
-
 const plugin = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
@@ -34,6 +32,7 @@ export default defineConfig({
     ],
     options: {
       typeAware: true,
+      typeCheck: true,
     },
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
@@ -203,15 +202,11 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      typecheck: typecheck(),
-      check: "vp check",
-      ci: [
-        "vp run -r typecheck",
-        "vp run check",
-        "vp run -r test",
-        "vp run -r build",
-        "vp run console#smoke",
-      ],
+      check: {
+        command: "vp check",
+        cache: { input: [{ auto: true }, "pnpm-lock.yaml"] },
+      },
+      ci: ["vp run check", "vp run -r test", "vp run -r build", "vp run console#smoke"],
     },
   },
 });

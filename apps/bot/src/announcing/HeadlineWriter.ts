@@ -102,12 +102,12 @@ export class NoAiHeadline extends Schema.TaggedError<
 type HeadlineBrief = Brief<readonly [string, string]>;
 
 const holidayTask = (at: DateTime.Utc): ReadonlyArray<string> =>
-  Option.toArray(
+  Option.all({ holiday: holidayNames(at), tone: holidayTone(at) }).pipe(
     Option.map(
-      Option.all({ holiday: holidayNames(at), tone: holidayTone(at) }),
       ({ holiday, tone }) =>
         `It's ${holiday} today. Mention it by name in the headline. ${TONE_GUIDANCE[tone]}`,
     ),
+    Option.toArray,
   );
 
 const unlessDayOff = (at: DateTime.Utc, invitation: string): string =>

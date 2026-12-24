@@ -37,10 +37,10 @@ export const isOfficeHours = (at: DateTime.Utc): boolean => {
 };
 
 export const startOfOfficeDay = (at: DateTime.Utc): DateTime.Utc =>
-  DateTime.toUtc(DateTime.startOf(inOfficeTime(at), "day"));
+  inOfficeTime(at).pipe(DateTime.startOf("day"), DateTime.toUtc);
 
 export const startOfOfficeWeek = (at: DateTime.Utc): DateTime.Utc =>
-  DateTime.toUtc(DateTime.startOf(inOfficeTime(at), "week", { weekStartsOn: MONDAY }));
+  inOfficeTime(at).pipe(DateTime.startOf("week", { weekStartsOn: MONDAY }), DateTime.toUtc);
 
 const twoDigits = (value: number): string => pipe(`${value}`, String.padStart(2, "0"));
 

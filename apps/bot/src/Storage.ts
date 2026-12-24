@@ -34,7 +34,7 @@ const onceDatabaseReady = <I, S, E, R>(
 ) =>
   Layer.effect(
     service,
-    Effect.flatMap(Effect.service(Database), (database) => make(database.ready)),
+    Database.use((database) => make(database.ready)),
   );
 
 export const StorageLayer = Layer.unwrap(

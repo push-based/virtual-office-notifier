@@ -75,13 +75,11 @@ const decodeCloudflareDailyLimit = Schema.decodeUnknownOption(
 );
 
 const isCloudflareDailyLimit = (body: string): boolean =>
-  Option.match(decodeCloudflareDailyLimit(body), {
-    onNone: () => false,
-    onSome: (decoded) =>
-      "errors" in decoded
-        ? Array.some(decoded.errors, ({ code }) => code === CLOUDFLARE_DAILY_LIMIT)
-        : decoded.error.code === CLOUDFLARE_DAILY_LIMIT,
-  });
+  Option.exists(decodeCloudflareDailyLimit(body), (decoded) =>
+    "errors" in decoded
+      ? Array.some(decoded.errors, ({ code }) => code === CLOUDFLARE_DAILY_LIMIT)
+      : decoded.error.code === CLOUDFLARE_DAILY_LIMIT,
+  );
 
 const httpBody = (error: AiError.AiError): string | undefined =>
   "http" in error.reason ? error.reason.http?.body : undefined;

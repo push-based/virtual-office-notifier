@@ -8,6 +8,7 @@ import {
   type LogLevel,
   Option,
   Schema,
+  pipe,
 } from "effect";
 
 import {
@@ -83,7 +84,7 @@ export const greetingBrief = (at: DateTime.Utc): Brief<string> => {
 
   return {
     prompt: greetingPrompt(tone),
-    request: Array.join(Array.map(observedAt(at), aboutHoliday), "\n"),
+    request: pipe(observedAt(at), Array.map(aboutHoliday), Array.join("\n")),
     reply: tone === "Solemn" ? SolemnGreetingReply : GreetingReply,
   };
 };

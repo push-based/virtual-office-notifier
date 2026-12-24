@@ -104,7 +104,7 @@ const RefusalRow = Schema.Struct({
 
 const SeenBy = Schema.fromJsonString(Schema.Array(Schema.String));
 
-const SeenByNames = Schema.fromJsonString(Schema.Array(Schema.NullOr(Schema.String)));
+const SeenByNames = Schema.String.pipe(Schema.NullOr, Schema.Array, Schema.fromJsonString);
 
 const CaseRow = Schema.Struct({
   id: RowId,

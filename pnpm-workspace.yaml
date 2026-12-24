@@ -3,6 +3,10 @@ packages:
   - libs/*
   - infra
 
+allowBuilds:
+  esbuild: false
+  workerd: true
+
 catalog:
   effect: 4.1.5
   "@effect/ai-openai-compat": 4.1.5
@@ -16,9 +20,9 @@ catalog:
   "@foldkit/ui": 0.171.0
   "@foldkit/devtools": 0.171.0
   "@foldkit/vite-plugin": 0.29.1
-  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vite-plus: 1.4.0
-  vitest: 5.0.5
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
+  vitest: 5.1.2
 
 overrides:
   vite@*: "catalog:"
@@ -26,11 +30,3 @@ overrides:
 
 patchedDependencies:
   "@discordjs/voice@0.19.2": patches/@discordjs__voice@0.19.2.patch
-
-peerDependencyRules:
-  allowAny:
-    - vite
-    - vitest
-  allowedVersions:
-    vite: "*"
-    vitest: "*"
