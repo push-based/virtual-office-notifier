@@ -25,6 +25,7 @@ import { NO_VOICE_DETAILS, type VoiceStateUpdate } from "../src/office/OfficeEve
 import type { VoiceEffect } from "../src/office/VoiceEffect.ts";
 import {
   firstVariant,
+  greetingWriter,
   hang,
   makeFakeRecorder,
   makeFakeSlack,
@@ -450,7 +451,14 @@ describe("scheduled posts", () => {
     yield* TestClock.setTime(DateTime.toEpochMillis(start));
 
     const queue = yield* Queue.unbounded<VoiceStateUpdate, Cause.Done>();
-    const slack = yield* makeFakeSlack([ok]);
+
+    const slack = yield* makeFakeSlack(
+      [ok],
+      undefined,
+      undefined,
+      greetingWriter("🎁 Merry Christmas!"),
+    );
+
     const recorder = yield* makeFakeRecorder();
 
     const fiber = yield* program.pipe(
@@ -487,11 +495,11 @@ describe("scheduled posts", () => {
     }),
   );
 
-  it.effect("posts only the greeting on a festive day off", () =>
+  it.effect("posts only the greeting on a day off", () =>
     Effect.gen(function* () {
       assert.deepStrictEqual(
         yield* postedDuring(DateTime.makeUnsafe("2026-12-25T00:00:00Z"), "20 hours"),
-        ["🎁 Merry Christmas, everyone! Wishing you good food and good company."],
+        ["🎁 Merry Christmas!"],
       );
     }),
   );

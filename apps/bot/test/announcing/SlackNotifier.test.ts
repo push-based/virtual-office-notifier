@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Array, Effect, Fiber, Layer, Option, Random, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
+import type { GreetingWriter } from "../../src/announcing/GreetingWriter.ts";
 import { HeadlineWriter } from "../../src/announcing/HeadlineWriter.ts";
 import { OfficeEvent } from "../../src/office/OfficeEvent.ts";
 import { HistoryUnavailable } from "../../src/activity/OfficeHistory.ts";
@@ -10,6 +11,7 @@ import { SlackNotifier } from "../../src/announcing/SlackNotifier.ts";
 import { formatMessage } from "../../src/announcing/Announcement.ts";
 import {
   firstVariant,
+  greetingWriter,
   makeFakeSlack,
   opened,
   ok,
@@ -31,8 +33,9 @@ const makeSlack = Effect.fnUntraced(function* (
   replies: ReadonlyArray<Reply>,
   headlines?: Layer.Layer<HeadlineWriter>,
   history?: Layer.Layer<SlackHistory>,
+  greetings?: Layer.Layer<GreetingWriter>,
 ) {
-  const fake = yield* makeFakeSlack(replies, headlines, history);
+  const fake = yield* makeFakeSlack(replies, headlines, history, greetings);
 
   const notifier = yield* Effect.service(SlackNotifier).pipe(
     Effect.provide(fake.layer),
@@ -91,23 +94,32 @@ describe("SlackNotifier", () => {
     }),
   );
 
-  it.effect("posts a greeting as it's written, without asking an AI model", () =>
-    Effect.gen(function* () {
-      const slack = yield* makeSlack([ok], generated);
+  const greeting = OfficeEvent.Greeting({ guildId: "g1", channelId: "c1", at: opened.at });
 
-      yield* slack.notifier.notify(
-        OfficeEvent.Greeting({
-          guildId: "g1",
-          channelId: "c1",
-          at: opened.at,
-          text: "🎁 Merry Christmas, everyone!",
-        }),
+  it.effect("posts the greeting the AI model wrote and records it as one", () =>
+    Effect.gen(function* () {
+      const slack = yield* makeSlack(
+        [ok],
+        generated,
+        undefined,
+        greetingWriter("🎁 Merry Christmas, everyone!"),
       );
+
+      assert.isTrue(yield* slack.notifier.notify(greeting));
 
       const [post] = yield* slack.recordedPosts;
       assert.strictEqual(post?.text, "🎁 Merry Christmas, everyone!");
       assert.strictEqual(post?.kind, "Greeting");
-      assert.strictEqual(post?.model, null);
+      assert.strictEqual(post?.model, "test/model");
+    }),
+  );
+
+  it.effect("posts nothing for a holiday no AI model could write about", () =>
+    Effect.gen(function* () {
+      const slack = yield* makeSlack([ok], generated);
+
+      assert.isFalse(yield* slack.notifier.notify(greeting));
+      assert.deepStrictEqual(yield* slack.requests, []);
     }),
   );
 

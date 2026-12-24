@@ -53,7 +53,13 @@ export interface SlackPost {
   readonly postedAt: DateTime.Utc;
 }
 
-export const TIDIED_KINDS: ReadonlyArray<PostKind> = ["Opened", "Emptied", "Reminder", "Banter"];
+export const TIDIED_KINDS: ReadonlyArray<PostKind> = [
+  "Opened",
+  "Emptied",
+  "Reminder",
+  "Greeting",
+  "Banter",
+];
 
 export interface PostInSlack {
   readonly channel: string;

@@ -1,7 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Array, DateTime, Option, pipe, String } from "effect";
 
-import { HOLIDAYS, holidayNames, holidaysAt, isDayOff } from "../../src/office/Holidays.ts";
+import {
+  HOLIDAYS,
+  holidayNames,
+  holidaysAt,
+  isDayOff,
+  observedAt,
+} from "../../src/office/Holidays.ts";
 
 const noonOn = (date: string) => DateTime.makeUnsafe(`${date}T12:00:00+02:00`);
 
@@ -58,6 +64,16 @@ describe("holidaysAt", () => {
     { name: "Diwali", dates: ["2027-10-29", "2028-10-17", "2029-11-05", "2030-10-26"] },
     { name: "Thanksgiving", dates: ["2026-11-26", "2027-11-25", "2028-11-23"] },
     { name: "Hanukkah", dates: ["2027-12-25"] },
+    { name: "Purim", dates: ["2024-03-24", "2027-03-23"] },
+    { name: "Passover", dates: ["2024-04-23", "2027-04-22"] },
+    { name: "Yom Kippur", dates: ["2027-10-11"] },
+    { name: "Vesak", dates: ["2025-05-12", "2026-05-31", "2027-05-20"] },
+    { name: "the start of Ramadan", dates: ["2027-02-08"] },
+    { name: "Good Friday", dates: ["2027-03-26"] },
+    { name: "Shrove Tuesday", dates: ["2027-02-09"] },
+    { name: "Midsummer in Sweden", dates: ["2026-06-19", "2027-06-25"] },
+    { name: "System Administrator Appreciation Day", dates: ["2026-07-31", "2027-07-30"] },
+    { name: "Programmers' Day", dates: ["2027-09-13", "2028-09-12"] },
   ])("finds $name", ({ name, dates }) => {
     for (const date of dates) {
       assert.include(
@@ -67,13 +83,42 @@ describe("holidaysAt", () => {
     }
   });
 
-  it("finds each holiday on exactly one day of 2027", () => {
+  it("finds every holiday but Leap Day exactly once in 2027, and Friday the 13th once in August", () => {
     const found = Array.map(Array.flatMap(daysOf(2027), holidaysAt), ({ name }) => name);
 
     assert.sameMembers(
       found,
-      Array.map(HOLIDAYS, ({ name }) => name),
+      pipe(
+        HOLIDAYS,
+        Array.map(({ name }) => name),
+        Array.filter((name) => name !== "Leap Day"),
+      ),
     );
+    assert.include(
+      Array.map(holidaysAt(noonOn("2028-02-29")), ({ name }) => name),
+      "Leap Day",
+    );
+    assert.include(
+      Array.map(holidaysAt(noonOn("2027-08-13")), ({ name }) => name),
+      "Friday the 13th",
+    );
+  });
+
+  it("tells the AI models something about every holiday", () => {
+    for (const { about } of HOLIDAYS) assert.isAbove(about.length, 30);
+  });
+});
+
+describe("observedAt", () => {
+  it("leaves out everything else on a solemn day, and nothing on another", () => {
+    const names = (date: string) => Array.map(observedAt(noonOn(date)), ({ name }) => name);
+
+    assert.deepStrictEqual(names("2029-09-19"), ["Yom Kippur"]);
+    assert.include(
+      Array.map(holidaysAt(noonOn("2029-09-19")), ({ name }) => name),
+      "Talk Like a Pirate Day",
+    );
+    assert.deepStrictEqual(names("2035-12-26"), ["St Stephen's Day", "Hanukkah", "Kwanzaa"]);
   });
 });
 
