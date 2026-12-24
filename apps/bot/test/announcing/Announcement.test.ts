@@ -8,8 +8,8 @@ import {
   weekdaysSinceEpoch,
 } from "../../src/announcing/Announcement.ts";
 
-// 2026-09-25T14:05:00Z
-const at = DateTime.makeUnsafe(1_790_345_100_000);
+// 2026-09-24T14:05:00Z, the day before the Mid-Autumn Festival
+const at = DateTime.makeUnsafe(1_790_258_700_000);
 
 const member = {
   userId: "u1",
@@ -29,7 +29,7 @@ const reminder = { ...office, at: monday };
 
 const JOIN_URL = "https://discord.com/channels/g1/c1";
 
-const TIME = "<!date^1790345100^{time}|14:05 UTC>";
+const TIME = "<!date^1790258700^{time}|14:05 UTC>";
 
 const announce = (...args: Parameters<typeof formatMessage>) =>
   Option.getOrThrow(formatMessage(...args));
@@ -239,6 +239,54 @@ describe("formatMessage", () => {
       expect(message.text).toContain("*&lt;!here&gt;*");
       expect(message.blocks[0]).toMatchObject({ text: { text: message.text } });
     }
+  });
+});
+
+describe("formatMessage on a holiday", () => {
+  const christmas = DateTime.makeUnsafe("2026-12-25T10:00:00Z");
+  const diwali = DateTime.makeUnsafe("2027-10-29T10:00:00Z");
+
+  it("says which day off it is without inviting anyone", () => {
+    const openedCard = announce(OfficeEvent.Opened({ ...member, at: christmas }), 0);
+
+    const emptiedCard = announce(
+      OfficeEvent.Emptied({ ...member, at: christmas, recap: Option.none() }),
+      0,
+    );
+
+    expect(openedCard.text).toBe("🎙️ *Ada* opened the virtual office on Christmas Day.");
+    expect(emptiedCard.text).toBe("🪑 The virtual office is empty again. Enjoy Christmas Day!");
+
+    for (const { blocks } of [openedCard, emptiedCard])
+      expect(blocks.at(-1)).toMatchObject({ elements: [{}, { text: "🗓️ It's Christmas Day" }] });
+  });
+
+  it("adds the holiday to the usual headline when it's no day off", () => {
+    const message = announce(OfficeEvent.Opened({ ...member, at: diwali }), 0);
+
+    expect(message.text).toBe("🎙️ *Ada* opened the virtual office — everyone's welcome to join!");
+    expect(message.blocks.at(-1)).toMatchObject({ elements: [{}, { text: "🗓️ It's Diwali" }] });
+  });
+
+  it("names the holiday even when the generated headline doesn't", () => {
+    const message = announce(
+      OfficeEvent.Opened({ ...member, at: christmas }),
+      0,
+      Option.some({ template: "🛋️ {name} is in!", button: "🪑 Grab a seat", model: "m" }),
+    );
+
+    expect(message.blocks.at(-1)).toMatchObject({
+      elements: [{}, { text: "🗓️ It's Christmas Day" }, { text: "✨ Headline by m" }],
+    });
+  });
+
+  it("greets with nothing but the greeting: no button and no link to the office", () => {
+    const text = "🎁 Merry Christmas, everyone!";
+
+    expect(announce(OfficeEvent.Greeting({ ...office, at: christmas, text }), 0)).toEqual({
+      text,
+      blocks: [{ type: "section", text: { type: "mrkdwn", text } }],
+    });
   });
 });
 

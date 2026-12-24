@@ -2,7 +2,9 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   Array,
   type Cause,
+  DateTime,
   Deferred,
+  type Duration,
   Effect,
   Fiber,
   Layer,
@@ -27,6 +29,7 @@ import {
   makeFakeRecorder,
   makeFakeSlack,
   ok,
+  ORDINARY_DAY,
   type Reply,
   SLACK_ENV,
   slackError,
@@ -94,6 +97,8 @@ const runProgram = Effect.fnUntraced(function* (
   effects: ReadonlyArray<VoiceEffect> = [],
   responder: Layer.Layer<never> = Layer.empty,
 ) {
+  yield* TestClock.setTime(DateTime.toEpochMillis(ORDINARY_DAY));
+
   const queue = yield* Queue.unbounded<VoiceStateUpdate, Cause.Done>();
   const moves = yield* Queue.unbounded<BotPresence>();
 
@@ -440,40 +445,54 @@ describe("bot presence", () => {
   );
 });
 
-describe("daily reminder", () => {
+describe("scheduled posts", () => {
+  const postedDuring = Effect.fnUntraced(function* (start: DateTime.Utc, duration: Duration.Input) {
+    yield* TestClock.setTime(DateTime.toEpochMillis(start));
+
+    const queue = yield* Queue.unbounded<VoiceStateUpdate, Cause.Done>();
+    const slack = yield* makeFakeSlack([ok]);
+    const recorder = yield* makeFakeRecorder();
+
+    const fiber = yield* program.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          gatewayWithSeat({ updates: queue }),
+          slack.layer,
+          recorder.layer,
+          OfficeHistory.layerDisabled,
+        ),
+      ),
+      withEnv(env),
+      firstVariant,
+      Effect.forkChild,
+    );
+
+    // The scheduled streams start their timers in forked fibers, so they get
+    // a chance to start before the clock moves.
+    yield* Effect.repeat(Effect.yieldNow, { times: 20 });
+
+    yield* TestClock.adjust(duration);
+    yield* Queue.end(queue);
+    yield* Fiber.join(fiber);
+
+    return yield* slack.postedTexts;
+  });
+
   it.effect("posts the reminder to Slack while watching the office", () =>
     Effect.gen(function* () {
-      const queue = yield* Queue.unbounded<VoiceStateUpdate, Cause.Done>();
-      const slack = yield* makeFakeSlack([ok]);
-      const recorder = yield* makeFakeRecorder();
-
-      const fiber = yield* program.pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            gatewayWithSeat({ updates: queue }),
-            slack.layer,
-            recorder.layer,
-            OfficeHistory.layerDisabled,
-          ),
-        ),
-        withEnv(env),
-        firstVariant,
-        Effect.forkChild,
-      );
-
-      // The scheduled streams start their timers in forked fibers, so they get
-      // a chance to start before the clock moves.
-      yield* Effect.repeat(Effect.yieldNow, { times: 10 });
-
-      // The test clock starts on a Thursday, so the first reminder is at 09:15Z.
-      yield* TestClock.adjust("10 hours");
-      yield* Queue.end(queue);
-      yield* Fiber.join(fiber);
-
-      // Reminders rotate by date, and that Thursday picks the fourth phrasing.
-      assert.deepStrictEqual(yield* slack.postedTexts, [
-        "🪴 The office plant is lonely. It's been talking to itself again. Come keep it company!",
+      // Reminders rotate by date, and that Thursday picks the ninth phrasing.
+      assert.deepStrictEqual(yield* postedDuring(ORDINARY_DAY, "10 hours"), [
+        "🍩 Rumour has it there are virtual donuts in the office. They're not real, but the company is!",
       ]);
+    }),
+  );
+
+  it.effect("posts only the greeting on a festive day off", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(
+        yield* postedDuring(DateTime.makeUnsafe("2026-12-25T00:00:00Z"), "20 hours"),
+        ["🎁 Merry Christmas, everyone! Wishing you good food and good company."],
+      );
     }),
   );
 });

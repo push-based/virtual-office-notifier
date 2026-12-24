@@ -34,7 +34,14 @@ const SettingsRow = Schema.Struct({
   reactionEmoji: Schema.NonEmptyArray(Schema.NonEmptyString),
 });
 
-export type PostKind = "Opened" | "Emptied" | "Reminder" | "Banter" | "Reply" | "Recording";
+export type PostKind =
+  | "Opened"
+  | "Emptied"
+  | "Reminder"
+  | "Greeting"
+  | "Banter"
+  | "Reply"
+  | "Recording";
 
 export interface SlackPost {
   readonly channel: string;

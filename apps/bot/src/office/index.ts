@@ -6,12 +6,15 @@ export { type ConsentAnswer, ConsentGate, type ConsentLine } from "./ConsentGate
 
 export { DiscordGateway } from "./DiscordGateway.ts";
 
+export { holidayGreeting, holidayNames, isDayOff } from "./Holidays.ts";
+
 export { connectionStep } from "./JoinHistory.ts";
 
 export {
   type ActivityEntry,
   type BanterContext,
   type BanterPeriod,
+  HeadlinedEvent,
   OfficeEvent,
   type OfficeLocation,
   type PastBanter,

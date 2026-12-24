@@ -91,6 +91,26 @@ describe("SlackNotifier", () => {
     }),
   );
 
+  it.effect("posts a greeting as it's written, without asking an AI model", () =>
+    Effect.gen(function* () {
+      const slack = yield* makeSlack([ok], generated);
+
+      yield* slack.notifier.notify(
+        OfficeEvent.Greeting({
+          guildId: "g1",
+          channelId: "c1",
+          at: opened.at,
+          text: "🎁 Merry Christmas, everyone!",
+        }),
+      );
+
+      const [post] = yield* slack.recordedPosts;
+      assert.strictEqual(post?.text, "🎁 Merry Christmas, everyone!");
+      assert.strictEqual(post?.kind, "Greeting");
+      assert.strictEqual(post?.model, null);
+    }),
+  );
+
   it.effect("posts a generated headline when the office opens", () =>
     Effect.gen(function* () {
       const slack = yield* makeSlack([ok], generated);

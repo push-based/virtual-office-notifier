@@ -3,7 +3,13 @@ import { SecureRandom } from "effect/crypto";
 
 import { ActivityRecorder } from "./activity/index.ts";
 import { AiProviders } from "./ai/index.ts";
-import { banter, QuietPostsLayer, reminders, SlackNotifier } from "./announcing/index.ts";
+import {
+  banter,
+  greetings,
+  QuietPostsLayer,
+  reminders,
+  SlackNotifier,
+} from "./announcing/index.ts";
 import { ConsentGate, DiscordGateway, OfficeEvent, OfficeSeat } from "./office/index.ts";
 import { Eraser } from "./erasure/index.ts";
 import { ConsentDeskLayer, SlackAdminLine } from "./reception/index.ts";
@@ -23,6 +29,7 @@ const eventAnnotations = OfficeEvent.$match({
   Opened: ({ userId }) => ({ event: "Opened", userId: Redacted.make(userId) }),
   Emptied: ({ userId }) => ({ event: "Emptied", userId: Redacted.make(userId) }),
   Reminder: () => ({ event: "Reminder" }),
+  Greeting: () => ({ event: "Greeting" }),
   Banter: ({ period }) => ({ event: "Banter", period }),
 });
 
@@ -36,11 +43,14 @@ export const program = Effect.gen(function* () {
 
   yield* Effect.logInfo("Watching the virtual office");
 
-  // The reminders and banter never end, so the program runs as long as the
+  // The reminders, greetings and banter never end, so the program runs as long as the
   // Discord events do.
   const scheduled = Option.match(gateway.office, {
     onNone: () => Stream.empty,
-    onSome: (office) => Stream.merge(reminders(office), banter(office)),
+    onSome: (office) =>
+      Stream.mergeAll([reminders(office), greetings(office), banter(office)], {
+        concurrency: "unbounded",
+      }),
   });
 
   const events = gateway.officeEvents.pipe(Stream.merge(scheduled, { haltStrategy: "left" }));

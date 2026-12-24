@@ -720,4 +720,14 @@ export const migrations = Migrator.fromRecord({
       $$
     `;
   }),
+
+  "0018_holiday_greetings": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`ALTER TABLE office.slack_posts DROP CONSTRAINT slack_posts_kind_check`;
+    yield* sql`
+      ALTER TABLE office.slack_posts
+      ADD CONSTRAINT slack_posts_kind_check CHECK (kind IN ('Opened', 'Emptied', 'Reminder', 'Greeting', 'Banter', 'Reply', 'Recording'))
+    `;
+  }),
 });
