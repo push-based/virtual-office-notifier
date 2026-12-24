@@ -162,7 +162,10 @@ const emptiedVariants = (at: DateTime.Utc): Variants =>
   });
 
 const holidayNote = (at: DateTime.Utc): ReadonlyArray<string> =>
-  Option.toArray(Option.map(holidayNames(at), (holiday) => `🗓️ It's ${holiday}`));
+  holidayNames(at).pipe(
+    Option.map((holiday) => `🗓️ It's ${holiday}`),
+    Option.toArray,
+  );
 
 export const greetingMessage = (greeting: {
   readonly text: string;
@@ -261,7 +264,7 @@ export const formatMessage = (
         blocks: [
           headline(text, Option.none()),
           joinButton(office, buttonLabel(generated, JOIN_LABEL)),
-          ...Option.toArray(Option.map(credit(generated), context)),
+          ...credit(generated).pipe(Option.map(context), Option.toArray),
         ],
       });
     },

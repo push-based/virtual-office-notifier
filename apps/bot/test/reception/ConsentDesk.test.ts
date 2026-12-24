@@ -464,7 +464,7 @@ const withDesk = <A, E>(
   present: ReadonlyArray<VoiceStateUpdate> = [],
 ) => {
   const gateway = Layer.unwrap(
-    Effect.map(Effect.service(ConsentGate), (gate) =>
+    ConsentGate.useSync((gate) =>
       DiscordGateway.layerTest({
         updates: desk.updates,
         gate,
@@ -477,7 +477,7 @@ const withDesk = <A, E>(
   );
 
   const preloaded = Layer.effectDiscard(
-    Effect.flatMap(Effect.service(ConsentBook), (book) =>
+    ConsentBook.use((book) =>
       Effect.forEach(
         remember,
         (userId) => book.remember({ userId, at: DateTime.makeUnsafe(0), kind: "agreed" }),
