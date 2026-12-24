@@ -109,7 +109,7 @@ gcloud compute ssh virtual-office-notifier --zone=us-central1-a -- journalctl -u
 The Console's Worker logs are in Cloudflare:
 
 ```bash
-pnpm --filter console exec wrangler tail
+pnpm --filter console exec wrangler tail virtual-office-recorder
 ```
 
 ## Monitoring

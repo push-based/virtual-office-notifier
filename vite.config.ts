@@ -184,6 +184,7 @@ export default defineConfig({
       "tools/oxlint/anti-slop/**",
       "pnpm-lock.yaml",
       "**/dist/**",
+      "**/.cloudflare/**",
       "**/.wrangler/**",
     ],
   },
