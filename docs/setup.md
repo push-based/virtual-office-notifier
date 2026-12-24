@@ -81,13 +81,13 @@ The process exits at startup with an error naming the variable if a required one
 
 In production, GitHub repository secrets are the source of truth for every variable above, and the deploy writes them to the VM. [Deploying from CI](operations.md#deploying-from-ci) covers how to change one. The Console has a few secrets of its own, which aren't environment variables of the bot:
 
-| Secret                                                   | Where it's set                              | What it's for                                                                                                                                                                               |
-| -------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_DEPLOY_TOKEN`                                | GitHub repository secret                    | A Cloudflare API token that lets the deploy job run `alchemy deploy`, which deploys the Console's Worker. Without it, the deploy job fails before shipping anything. See [Worker](#worker). |
-| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`             | GitHub repository secrets                   | The Discord application's OAuth2 credentials, for signing people in to the Console. See [Worker](#worker).                                                                                  |
-| `SESSION_SECRET`                                         | GitHub repository secret                    | Any long random string. It signs the sessions the page gets after Discord's login. See [Worker](#worker).                                                                                   |
-| `ACTIVITY_DATABASE_PASSWORD`                             | GitHub repository secret                    | The `activity` role's password, which Hyperdrive connects to Supabase with. See [Hyperdrive](#hyperdrive).                                                                                  |
-| `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DATABASE` | Your shell, for `pnpm --filter console dev` | A local Postgres for the Worker's `DATABASE` binding. See [Toolchain](../CONTRIBUTING.md#toolchain).                                                                                        |
+| Secret                                       | Where it's set                              | What it's for                                                                                                                                                                               |
+| -------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_DEPLOY_TOKEN`                    | GitHub repository secret                    | A Cloudflare API token that lets the deploy job run `alchemy deploy`, which deploys the Console's Worker. Without it, the deploy job fails before shipping anything. See [Worker](#worker). |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | GitHub repository secrets                   | The Discord application's OAuth2 credentials, for signing people in to the Console. See [Worker](#worker).                                                                                  |
+| `SESSION_SECRET`                             | GitHub repository secret                    | Any long random string. It signs the sessions the page gets after Discord's login. See [Worker](#worker).                                                                                   |
+| `ACTIVITY_DATABASE_PASSWORD`                 | GitHub repository secret                    | The `activity` role's password, which Hyperdrive connects to Supabase with. See [Hyperdrive](#hyperdrive).                                                                                  |
+| `LOCAL_DATABASE_URL`                         | Your shell, for `pnpm --filter console dev` | A Postgres for the Worker's `DATABASE` binding, if not the one on `localhost:5432`. See [Toolchain](../CONTRIBUTING.md#toolchain).                                                          |
 
 ## AI providers
 
@@ -175,7 +175,7 @@ gh secret set ACTIVITY_DATABASE_PASSWORD
 
 To rotate the password, change it in the Supabase SQL editor, update the secret and re-run the latest `CI` workflow on `main`. Until the deploy finishes, the Console can't reach the database. Right after the role's password changes the pooler can refuse it for a few seconds, and Alchemy retries the Hyperdrive update while it does.
 
-[`apps/console/wrangler.jsonc`](../apps/console/wrangler.jsonc) keeps the config's ID for local development, where the `DATABASE` binding points at a local Postgres instead.
+[`apps/console/cloudflare.config.ts`](../apps/console/cloudflare.config.ts) keeps the config's ID for local development, where the `DATABASE` binding points at a local Postgres instead.
 
 ### Worker
 

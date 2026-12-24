@@ -5,10 +5,7 @@
       "name": "console",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "console", "dev", "--port", "5173", "--strictPort"],
-      "port": 5173,
-      "env": {
-        "CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DATABASE": "postgres://postgres:postgres@localhost:5432/postgres"
-      }
+      "port": 5173
     }
   ]
 }

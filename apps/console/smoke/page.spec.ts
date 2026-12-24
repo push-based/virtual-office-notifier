@@ -7,7 +7,7 @@ import { Predicate } from "effect";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-const CLIENT = join(import.meta.dirname, "../dist/client");
+const CLIENT = join(import.meta.dirname, "../.cloudflare/output/v1/workers/default/assets");
 
 const SCRIPT_BUDGET_KB = 160;
 

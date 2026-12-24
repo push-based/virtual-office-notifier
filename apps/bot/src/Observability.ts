@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/effect/server";
-import { Effect, Layer, Logger, Option, Redacted, Tracer } from "effect";
+import { Effect, Layer, Option, Redacted } from "effect";
 import { constTrue } from "effect/Function";
 import { HttpClient } from "effect/http";
 
@@ -8,10 +8,10 @@ import { SentryConfig } from "./Config.ts";
 // Sends logs, traces and reported errors to Sentry, and flushes them on shutdown.
 export const layerSentry = (options: Sentry.EffectServerLayerOptions) =>
   Layer.mergeAll(
-    Sentry.effectLayer(options),
-    Layer.succeed(Tracer.Tracer, Sentry.SentryEffectTracer),
+    Sentry.layer(options),
+    Sentry.layerTracer,
     // Alongside the console logger, so the journal keeps every line too.
-    Logger.layer([Sentry.SentryEffectLogger], { mergeWithExisting: true }),
+    Sentry.layerLogger,
     // HTTP client spans record full request URLs, which carry account IDs. The
     // Slack and Effect AI spans already record each call.
     Layer.succeed(HttpClient.TracerDisabledWhen, constTrue),

@@ -21,6 +21,10 @@ const renderingFirstScreen = (): Plugin => ({
   },
 });
 
+const withoutWorker = (mode: string): boolean =>
+  ["test", "prerender", "fake"].includes(mode) ||
+  process.env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1";
+
 export default defineConfig(({ mode }) => ({
   define: {
     __SENTRY_RELEASE__: JSON.stringify(process.env["GITHUB_SHA"] ?? ""),
@@ -28,9 +32,9 @@ export default defineConfig(({ mode }) => ({
   plugins: lazyPlugins(() => [
     ngp(),
     renderingFirstScreen(),
-    mode === "test" || mode === "prerender" || mode === "fake"
+    withoutWorker(mode)
       ? []
-      : cloudflare({ viteEnvironment: { name: "worker" } }),
+      : cloudflare({ viteEnvironment: { name: "worker" }, types: { generate: false } }),
   ]),
   test: {
     projects: [
@@ -67,14 +71,13 @@ export default defineConfig(({ mode }) => ({
             { auto: true },
             "!node_modules/.vite/**",
             "!node_modules/.render-shell/**",
-            "!.wrangler/state/**",
-            "!dist/**",
+            "!.cloudflare/**",
           ],
           output: [
             { auto: true },
             "!node_modules/.vite/**",
             "!node_modules/.render-shell/**",
-            "!.wrangler/state/**",
+            "!.cloudflare/state/**",
           ],
         },
       },
