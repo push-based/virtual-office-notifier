@@ -1,122 +1,90 @@
-import { DiscordSDK } from "@discord/embedded-app-sdk";
-import { Context, Effect, Layer, Option, Ref, Schema } from "effect";
+import { HttpClient } from "@angular/common/http";
+import { Service, computed, inject, signal } from "@angular/core";
+import { toObservable } from "@angular/core/rxjs-interop";
+import type { SignInCode, SignInConfig, SignedInSession } from "office-domain/wire";
+import { type Observable, filter, firstValueFrom, map, take } from "rxjs";
 
-import { type ApiFailure, ConsoleApi, reasonOf, SessionToken } from "../api/api.ts";
+import { reasonOf } from "../api/api-failure.ts";
 import type { Presence } from "../recorder/describe-presence.ts";
+import { DISCORD_CLIENT, type DiscordClient } from "./discord.ts";
 
-export type DiscordClient = Pick<DiscordSDK, "ready"> & {
-  readonly commands: Pick<
-    DiscordSDK["commands"],
-    "authorize" | "authenticate" | "setActivity" | "openExternalLink"
-  >;
-};
+export type SignIn =
+  | { readonly kind: "signingIn" }
+  | { readonly kind: "signedIn"; readonly token: string; readonly discord: DiscordClient }
+  | { readonly kind: "failed"; readonly reason: string };
 
-export const DiscordClients = Context.Reference<(clientId: string) => DiscordClient>(
-  "console/session/DiscordClients",
-  { defaultValue: () => (clientId) => new DiscordSDK(clientId) },
-);
+@Service()
+export class Session {
+  private readonly http = inject(HttpClient);
 
-export class SignInFailure extends Schema.TaggedError<
-  SignInFailure,
-  { readonly brand: unique symbol }
->()("SignInFailure", {
-  reason: Schema.String,
-}) {}
+  private readonly createDiscordClient = inject(DISCORD_CLIENT);
 
-export class LinkFailure extends Schema.TaggedError<
-  LinkFailure,
-  { readonly brand: unique symbol }
->()("LinkFailure", {
-  reason: Schema.String,
-}) {}
+  private readonly state = signal<SignIn>({ kind: "signingIn" });
 
-const messageOf = (cause: unknown): string =>
-  cause instanceof Error ? cause.message : String(cause);
+  private readonly signedInAs = computed(() => {
+    const state = this.state();
 
-const askWorker = <A, E extends ApiFailure, R>(asking: Effect.Effect<A, E, R>) =>
-  Effect.mapError(asking, (failure) => SignInFailure.make({ reason: reasonOf(failure) }));
-
-const fromDiscord = <A>(call: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: call,
-    catch: (cause) => SignInFailure.make({ reason: messageOf(cause) }),
+    return state.kind === "signedIn" ? state : null;
   });
 
-export class Session extends Context.Service<
-  Session,
-  {
-    readonly signIn: Effect.Effect<void, SignInFailure>;
-    readonly showPresence: (presence: Presence) => Effect.Effect<void>;
-    readonly openExternalLink: (url: string) => Effect.Effect<void, LinkFailure>;
-  }
->()("console/app/session/session") {
-  static readonly layer = Layer.effect(
-    Session,
-    Effect.gen(function* () {
-      const api = yield* ConsoleApi;
-      const token = yield* SessionToken;
-      const createClient = yield* DiscordClients;
-      const linked = yield* Ref.make(Option.none<DiscordClient>());
+  readonly signedIn = computed(() => this.signedInAs() !== null);
 
-      const signIn = Effect.gen(function* () {
-        const { clientId } = yield* askWorker(api.signIn.config());
+  readonly token = computed(() => this.signedInAs()?.token ?? null);
 
-        const discord = yield* Effect.try({
-          try: () => createClient(clientId),
-          catch: (cause) => SignInFailure.make({ reason: messageOf(cause) }),
-        });
+  readonly failure = computed(() => {
+    const state = this.state();
 
-        yield* fromDiscord(() => discord.ready());
+    return state.kind === "failed" ? state.reason : null;
+  });
 
-        const { code } = yield* fromDiscord(() =>
-          discord.commands.authorize({
-            client_id: clientId,
-            response_type: "code",
-            state: "",
-            prompt: "none",
-            scope: ["identify", "rpc.activities.write"],
-          }),
-        );
-
-        const session = yield* askWorker(api.signIn.token({ payload: { code } }));
-
-        yield* Ref.set(token, Option.some(session.session));
-        yield* fromDiscord(() =>
-          discord.commands.authenticate({ access_token: session.accessToken }),
-        );
-        yield* Ref.set(linked, Option.some(discord));
-      });
-
-      const showPresence = (presence: Presence) =>
-        Ref.get(linked).pipe(
-          Effect.flatMap(
-            Option.match({
-              onNone: () => Effect.void,
-              onSome: (discord) =>
-                Effect.tryPromise(() => discord.commands.setActivity({ activity: presence })).pipe(
-                  Effect.catch((cause) =>
-                    Effect.logWarning("Couldn't update the Rich Presence", cause),
-                  ),
-                ),
-            }),
-          ),
-        );
-
-      const openExternalLink = (url: string) =>
-        Ref.get(linked).pipe(
-          Effect.flatMap(
-            Option.match({
-              onNone: () => Effect.void,
-              onSome: (discord) =>
-                Effect.tryPromise({
-                  try: () => discord.commands.openExternalLink({ url }),
-                  catch: (cause) => LinkFailure.make({ reason: messageOf(cause) }),
-                }).pipe(Effect.asVoid),
-            }),
-          ),
-        );
-
-      return Session.of({ signIn, showPresence, openExternalLink });
-    }),
+  readonly onSignedIn: Observable<void> = toObservable(this.signedIn).pipe(
+    filter((signedIn) => signedIn),
+    take(1),
+    map(() => undefined),
   );
+
+  async signIn(): Promise<void> {
+    try {
+      this.state.set(await this.signInThroughDiscord());
+    } catch (cause) {
+      this.state.set({ kind: "failed", reason: reasonOf(cause) });
+    }
+  }
+
+  async showPresence(presence: Presence): Promise<void> {
+    try {
+      await this.signedInAs()?.discord.commands.setActivity({ activity: presence });
+    } catch (cause) {
+      console.warn("Couldn't update the Rich Presence", cause);
+    }
+  }
+
+  async openExternalLink(url: string): Promise<void> {
+    await this.signedInAs()?.discord.commands.openExternalLink({ url });
+  }
+
+  private async signInThroughDiscord(): Promise<SignIn> {
+    const { clientId } = await firstValueFrom(this.http.get<SignInConfig>("/api/config"));
+    const discord = this.createDiscordClient(clientId);
+
+    await discord.ready();
+
+    const { code } = await discord.commands.authorize({
+      client_id: clientId,
+      response_type: "code",
+      state: "",
+      prompt: "none",
+      scope: ["identify", "rpc.activities.write"],
+    });
+
+    const body: SignInCode = { code };
+
+    const { accessToken, session } = await firstValueFrom(
+      this.http.post<SignedInSession>("/api/token", body),
+    );
+
+    await discord.commands.authenticate({ access_token: accessToken });
+
+    return { kind: "signedIn", token: session, discord };
+  }
 }

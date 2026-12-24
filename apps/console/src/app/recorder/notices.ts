@@ -1,5 +1,5 @@
 import type { NoticeContent } from "design-system";
-import type { HandledRequest } from "office-domain/RecordingRequest";
+import type { HandledRequest } from "office-domain/wire";
 
 export const outcomeNotice = (result: HandledRequest | null): NoticeContent => {
   if (result === null)

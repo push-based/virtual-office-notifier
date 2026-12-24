@@ -1,14 +1,10 @@
-import { DateTime, Schema } from "effect";
+import type { RecordingStatus } from "office-domain/wire";
 
-import type { RecordingStatus } from "office-domain/RecordingRequest";
-
-export const Presence = Schema.Struct({
-  details: Schema.String,
-  state: Schema.NullOr(Schema.String),
-  timestamps: Schema.NullOr(Schema.Struct({ start: Schema.Finite })),
-});
-
-export type Presence = typeof Presence.Type;
+export interface Presence {
+  readonly details: string;
+  readonly state: string | null;
+  readonly timestamps: { readonly start: number } | null;
+}
 
 export const describePresence = (status: RecordingStatus): Presence => {
   const { recording } = status;
@@ -18,12 +14,12 @@ export const describePresence = (status: RecordingStatus): Presence => {
       ? {
           details: "Recording the office",
           state: `Started by ${recording.startedByName}`,
-          timestamps: { start: DateTime.toEpochMillis(recording.startedAt) },
+          timestamps: { start: Date.parse(recording.startedAt) },
         }
       : {
           details: "Recording paused",
           state: `Paused by ${recording.pause.byName}`,
-          timestamps: { start: DateTime.toEpochMillis(recording.startedAt) },
+          timestamps: { start: Date.parse(recording.startedAt) },
         };
 
   return status.botInOffice

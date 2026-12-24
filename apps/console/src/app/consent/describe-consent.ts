@@ -1,4 +1,4 @@
-import type { ConsentStatus, Refusal } from "office-domain/Consent";
+import type { ConsentStatus, Refusal } from "office-domain/wire";
 
 import { formatOfficeTime } from "../history/describe-recording.ts";
 

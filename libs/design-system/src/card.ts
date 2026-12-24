@@ -1,6 +1,18 @@
-import type { Html, HtmlBuilder } from "foldkit/html";
+import { Component } from "@angular/core";
 
-import type { Content } from "./content.ts";
-
-export const card = <Message>(h: HtmlBuilder<Message>, children: ReadonlyArray<Content>): Html =>
-  h.section([h.Class("pb-card")], children);
+@Component({
+  selector: "pb-card",
+  template: `<ng-content />`,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      background: var(--color-neutral-50);
+      border: 1px solid var(--color-neutral-100);
+      border-radius: var(--radius-lg);
+      padding: var(--space-8);
+    }
+  `,
+})
+export class PbCard {}

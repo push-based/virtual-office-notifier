@@ -1,14 +1,13 @@
 {
   "name": "design-system",
   "private": true,
-  "description": "The Console's Foldkit view helpers and design tokens",
+  "description": "The Console's Angular components and design tokens",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css",
     "./tokens.css": "./src/tokens.css",
     "./base.css": "./src/base.css",
-    "./components.css": "./src/components.css",
     "./utilities.css": "./src/utilities.css"
   },
   "dependencies": {
@@ -16,17 +15,21 @@
     "@fontsource/geist-mono": "5.3.0"
   },
   "devDependencies": {
-    "@effect/platform-browser": "catalog:",
-    "@foldkit/ui": "catalog:",
-    "effect": "catalog:",
-    "foldkit": "catalog:",
+    "@angular/common": "catalog:angular",
+    "@angular/compiler": "catalog:angular",
+    "@angular/compiler-cli": "catalog:angular",
+    "@angular/core": "catalog:angular",
+    "@angular/platform-browser": "catalog:angular",
+    "@push-based/vite-plugin-ngp": "catalog:angular",
     "jsdom": "30.1.2",
+    "rxjs": "catalog:angular",
+    "tslib": "catalog:angular",
+    "typescript": "catalog:angular",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "@foldkit/ui": "catalog:",
-    "effect": "catalog:",
-    "foldkit": "catalog:"
+    "@angular/common": "catalog:angular",
+    "@angular/core": "catalog:angular"
   }
 }

@@ -1,5 +1,5 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { foldkit } from "@foldkit/vite-plugin";
+import { ngp } from "@push-based/vite-plugin-ngp";
 import { defineConfig, lazyPlugins, type Plugin } from "vite-plus";
 
 import { renderFirstScreen } from "./scripts/render-shell.ts";
@@ -11,7 +11,9 @@ const renderingFirstScreen = (): Plugin => ({
   closeBundle: {
     order: "post",
     sequential: true,
-    async handler() {
+    async handler(failure) {
+      if (failure !== undefined) return;
+
       const { root, build } = this.environment.config;
 
       await renderFirstScreen(root, build.outDir);
@@ -24,7 +26,7 @@ export default defineConfig(({ mode }) => ({
     __SENTRY_RELEASE__: JSON.stringify(process.env["GITHUB_SHA"] ?? ""),
   },
   plugins: lazyPlugins(() => [
-    foldkit({ buildId: process.env["GITHUB_SHA"] ?? "local" }),
+    ngp(),
     renderingFirstScreen(),
     mode === "test" || mode === "prerender" || mode === "fake"
       ? []
@@ -34,7 +36,12 @@ export default defineConfig(({ mode }) => ({
     projects: [
       {
         extends: true,
-        test: { name: "page", environment: "jsdom", include: ["src/**/*.spec.ts"] },
+        test: {
+          name: "page",
+          environment: "jsdom",
+          include: ["src/**/*.spec.ts"],
+          setupFiles: ["src/test-setup.ts"],
+        },
       },
       {
         extends: true,

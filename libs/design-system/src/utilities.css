@@ -21,7 +21,7 @@
   align-self: flex-start;
 }
 
-.label {
+.small-heading {
   margin: 0;
   font-weight: 600;
   color: var(--color-text-heading);

@@ -8,7 +8,8 @@ import {
   HttpServerResponse,
 } from "effect/http";
 
-import { type Telemetry, TUNNEL_PATH } from "office-domain/Telemetry";
+import type { Telemetry } from "office-domain/Telemetry";
+import { TUNNEL_PATH } from "office-domain/wire";
 
 const RATE_LIMIT_HEADERS = ["retry-after", "x-sentry-rate-limits"];
 

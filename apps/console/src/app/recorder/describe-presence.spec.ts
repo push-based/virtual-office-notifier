@@ -1,21 +1,44 @@
-import { DateTime } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { RecordingStatus } from "office-domain/RecordingRequest";
 import { describePresence, samePresence } from "./describe-presence.ts";
-import { chris, idle, paused, recording } from "./fixtures.ts";
+import type { RecordingStatus, RunningRecording } from "office-domain/wire";
+
+const idle: RecordingStatus = {
+  botInOffice: true,
+  occupants: [],
+  recording: null,
+  updatedAt: "2026-10-27T12:00:00Z",
+};
+
+const anna: RunningRecording = {
+  id: "1",
+  startedAt: "2026-10-27T12:00:00Z",
+  startedByName: "Anna",
+  endsAt: "2026-10-27T16:00:00Z",
+  pause: null,
+  title: null,
+  agenda: null,
+  summaryStyle: "brief",
+};
+
+const recording: RecordingStatus = { ...idle, recording: anna };
 
 describe("describePresence", () => {
   it("names who started the recording and lets Discord count up from its start", () => {
     expect(describePresence(recording)).toEqual({
       details: "Recording the office",
-      state: "Started by Chris",
+      state: "Started by Anna",
       timestamps: { start: Date.parse("2026-10-27T12:00:00Z") },
     });
   });
 
   it("says who paused the recording while it's paused", () => {
-    expect(describePresence(paused)).toEqual({
+    expect(
+      describePresence({
+        ...idle,
+        recording: { ...anna, pause: { since: "2026-10-27T12:20:00Z", byName: "Ben" } },
+      }),
+    ).toEqual({
       details: "Recording paused",
       state: "Paused by Ben",
       timestamps: { start: Date.parse("2026-10-27T12:00:00Z") },
@@ -44,7 +67,7 @@ describe("samePresence", () => {
     const later: RecordingStatus = {
       ...recording,
       occupants: [{ userId: "2", displayName: "Ben", avatarUrl: null, speaking: true }],
-      updatedAt: DateTime.makeUnsafe("2026-10-27T12:00:03Z"),
+      updatedAt: "2026-10-27T12:00:03Z",
     };
 
     expect(samePresence(describePresence(recording), describePresence(later))).toBe(true);
@@ -53,7 +76,7 @@ describe("samePresence", () => {
   it("tells a different starter apart", () => {
     const other: RecordingStatus = {
       ...recording,
-      recording: { ...chris, startedByName: "Ben" },
+      recording: { ...anna, startedByName: "Ben" },
     };
 
     expect(samePresence(describePresence(recording), describePresence(other))).toBe(false);
@@ -64,6 +87,11 @@ describe("samePresence", () => {
   });
 
   it("tells a pause apart from the recording running", () => {
+    const paused: RecordingStatus = {
+      ...recording,
+      recording: { ...anna, pause: { since: "2026-10-27T12:20:00Z", byName: "Anna" } },
+    };
+
     expect(samePresence(describePresence(recording), describePresence(paused))).toBe(false);
   });
 });

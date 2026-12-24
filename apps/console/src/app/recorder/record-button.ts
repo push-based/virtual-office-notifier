@@ -1,26 +1,50 @@
-import { button } from "design-system";
-import type { Html, HtmlBuilder } from "foldkit/html";
+import { Component, input, output } from "@angular/core";
+import { PbButton } from "design-system";
 
-interface RecordButtonConfig<Message> {
-  readonly isRecording: boolean;
-  readonly isBusy: boolean;
-  readonly isDisabled: boolean;
-  readonly onPress: Message;
+@Component({
+  selector: "app-record-button",
+  imports: [PbButton],
+  template: `
+    <button
+      pbButton
+      type="button"
+      size="lg"
+      fullWidth
+      [disabled]="disabled()"
+      [busy]="busy()"
+      (click)="pressed.emit()"
+    >
+      <span class="icon" [class.stop]="recording()" aria-hidden="true"></span>
+      {{ recording() ? "Stop recording" : "Start recording" }}
+    </button>
+  `,
+  styles: `
+    :host {
+      display: flex;
+    }
+
+    button {
+      gap: var(--space-2);
+    }
+
+    .icon {
+      width: var(--space-3);
+      height: var(--space-3);
+      border-radius: var(--radius-full);
+      background: currentColor;
+    }
+
+    .stop {
+      border-radius: var(--radius-sm);
+    }
+  `,
+})
+export class RecordButton {
+  readonly recording = input.required<boolean>();
+
+  readonly busy = input.required<boolean>();
+
+  readonly disabled = input.required<boolean>();
+
+  readonly pressed = output();
 }
-
-export const recordButton = <Message>(
-  h: HtmlBuilder<Message>,
-  config: RecordButtonConfig<Message>,
-): Html =>
-  button(h, {
-    label: [
-      h.span([h.Class("record-button-icon"), h.AriaHidden(true)]),
-      config.isRecording ? "Stop recording" : "Start recording",
-    ],
-    onClick: config.onPress,
-    size: "lg",
-    isFullWidth: true,
-    isDisabled: config.isDisabled,
-    isBusy: config.isBusy,
-    className: config.isRecording ? "record-button record-button-recording" : "record-button",
-  });

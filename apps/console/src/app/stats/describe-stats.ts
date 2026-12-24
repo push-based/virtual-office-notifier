@@ -1,9 +1,9 @@
-import { Array, Option, pipe } from "effect";
-import { type Bar, type HeatmapRow, type Tabs } from "design-system";
-import type { BusyHour, OfficeStats, PersonDays, StatsRange } from "office-domain/OfficeStats";
+import type { Bar, HeatmapRow, Tab } from "design-system";
+import type { BusyHour, OfficeStats, PersonDays, StatsRange } from "office-domain/wire";
+
 import { formatDuration } from "../time/duration.ts";
 
-export const RANGES: ReadonlyArray<Tabs.Tab<StatsRange>> = [
+export const RANGES: ReadonlyArray<Tab<StatsRange>> = [
   { id: "week", label: "This week" },
   { id: "month", label: "This month" },
   { id: "all", label: "All time" },
@@ -43,24 +43,20 @@ const peopleIn = (people: number | null): string => {
 };
 
 export const busiestGrid = (hours: ReadonlyArray<BusyHour>): BusiestGrid => {
-  const busy = Array.flatMap(hours, (hour) => (hour.people > 0 ? [hour.hour] : []));
+  const busy = hours.flatMap((hour) => (hour.people > 0 ? [hour.hour] : []));
 
   if (busy.length === 0) return { columns: [], rows: [] };
 
   const first = Math.min(...busy);
-  const shown = Array.range(first, Math.max(...busy));
+  const shown = Array.from({ length: Math.max(...busy) - first + 1 }, (_, index) => first + index);
 
   return {
-    columns: Array.map(shown, String),
-    rows: Array.map(WEEKDAYS, (weekday, index) => ({
+    columns: shown.map(String),
+    rows: WEEKDAYS.map((weekday, index) => ({
       label: weekday,
-      cells: Array.map(shown, (hour) => {
-        const people = pipe(
-          hours,
-          Array.findFirst((busy) => busy.weekday === index + 1 && busy.hour === hour),
-          Option.map((busy) => busy.people),
-          Option.getOrNull,
-        );
+      cells: shown.map((hour) => {
+        const people =
+          hours.find((busy) => busy.weekday === index + 1 && busy.hour === hour)?.people ?? null;
 
         return { value: people, description: `${weekday} ${hour}:00, ${peopleIn(people)}` };
       }),
@@ -69,7 +65,7 @@ export const busiestGrid = (hours: ReadonlyArray<BusyHour>): BusiestGrid => {
 };
 
 const dayBars = (people: ReadonlyArray<PersonDays>): ReadonlyArray<Bar> =>
-  Array.map(people, (person) => ({
+  people.map((person) => ({
     id: person.userId,
     label: person.name,
     value: person.days,
@@ -79,7 +75,7 @@ const dayBars = (people: ReadonlyArray<PersonDays>): ReadonlyArray<Bar> =>
 export const describeStats = (stats: OfficeStats): StatsView => ({
   recordings: String(stats.recordings.count),
   recorded: formatDuration(stats.recordings.seconds),
-  timeInOffice: Array.map(stats.timeInOffice, (person) => ({
+  timeInOffice: stats.timeInOffice.map((person) => ({
     id: person.userId,
     label: person.name,
     value: person.seconds,
@@ -88,19 +84,19 @@ export const describeStats = (stats: OfficeStats): StatsView => ({
   firstIn: dayBars(stats.firstIn),
   lastOut: dayBars(stats.lastOut),
   busiest: busiestGrid(stats.busiestHours),
-  sounds: Array.map(stats.sounds, (sound) => ({
+  sounds: stats.sounds.map((sound) => ({
     id: sound.sound,
     label: sound.sound,
     value: sound.plays,
     display: String(sound.plays),
   })),
-  players: Array.map(stats.players, (player) => ({
+  players: stats.players.map((player) => ({
     id: player.userId,
     label: player.name,
     value: player.plays,
     display: String(player.plays),
   })),
-  reactions: Array.map(stats.reactions, (reaction) => ({
+  reactions: stats.reactions.map((reaction) => ({
     id: reaction.emoji,
     label: emojiLabel(reaction.emoji),
     value: reaction.reactions,

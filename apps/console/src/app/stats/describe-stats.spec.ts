@@ -1,13 +1,12 @@
-import { Array, DateTime } from "effect";
-import type { OfficeStats } from "office-domain/OfficeStats";
+import type { OfficeStats } from "office-domain/wire";
 import { describe, expect, it } from "vite-plus/test";
 
 import { busiestGrid, describeStats, emojiLabel } from "./describe-stats.ts";
 
 const stats: OfficeStats = {
   range: "week",
-  since: DateTime.makeUnsafe("2026-10-25T22:00:00.000Z"),
-  until: DateTime.makeUnsafe("2026-10-27T12:00:00.000Z"),
+  since: "2026-10-25T22:00:00.000Z",
+  until: "2026-10-27T12:00:00.000Z",
   timeInOffice: [{ userId: "ada", name: "Ada Lovelace", seconds: 19_800, days: 2 }],
   firstIn: [{ userId: "ada", name: "Ada Lovelace", days: 1 }],
   lastOut: [{ userId: "grace", name: "Grace", days: 2 }],
@@ -36,10 +35,7 @@ describe("describeStats", () => {
     expect(view.lastOut).toEqual([{ id: "grace", label: "Grace", value: 2, display: "2 days" }]);
     expect(view.sounds).toEqual([{ id: "airhorn", label: "airhorn", value: 3, display: "3" }]);
     expect(view.players).toEqual([{ id: "grace", label: "Grace", value: 3, display: "3" }]);
-    expect(Array.map(view.reactions, (reaction) => reaction.label)).toEqual([
-      "🎉",
-      ":partyparrot:",
-    ]);
+    expect(view.reactions.map((reaction) => reaction.label)).toEqual(["🎉", ":partyparrot:"]);
   });
 });
 
@@ -62,7 +58,7 @@ describe("busiestGrid", () => {
     ]);
 
     expect(grid.columns).toEqual(["9", "10", "11"]);
-    expect(Array.map(grid.rows, (row) => row.label)).toEqual([
+    expect(grid.rows.map((row) => row.label)).toEqual([
       "Mon",
       "Tue",
       "Wed",

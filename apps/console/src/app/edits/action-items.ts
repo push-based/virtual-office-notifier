@@ -1,211 +1,151 @@
-import { Array, Effect, Schema } from "effect";
+import { Component, computed, inject, input, linkedSignal, output } from "@angular/core";
 import {
-  avatar,
-  checkbox,
-  checkboxLabel,
-  description,
-  descriptionItem,
-  eyebrow,
-  inlineSelect,
-  noticeRegion,
+  type NoticeContent,
+  PbAvatar,
+  PbCheckbox,
+  PbDescription,
+  PbEyebrow,
+  PbInlineSelect,
+  PbNoticeRegion,
   type SelectOption,
-  NoticeContent,
 } from "design-system";
-import { Command, Submodel, type Update } from "foldkit";
-import type { Html, HtmlBuilder } from "foldkit/html";
-import { defineMessageUnion } from "foldkit/message";
-import { modifyFields } from "foldkit/struct";
+import type { ActionItem, OfficeMember, RecordingChange } from "office-domain/wire";
 
-import { reasonOf } from "../api/api.ts";
-import type { Resources } from "../resources.ts";
-import { ActionItem, type OfficeMember } from "office-domain/Recording";
-import { RecordingChange } from "office-domain/RecordingEdit";
-import { answered, failedSave, isSaving, noticeOf, SaveState, saveChanges } from "./save.ts";
+import { EditSaver } from "./edit-saver.ts";
 
 export const NO_ACTION_ITEMS = "No action items could be pulled out.";
 
 export const NONE_TAKEN_ON = "Nobody took anything on.";
 
-const UNASSIGNED = "Unassigned";
-
-export const tickOf = (item: ActionItem): RecordingChange => ({
-  kind: item.done ? "untick" : "tick",
-  item: item.id,
-});
-
-export const reassignOf = (item: ActionItem, chosen: string): ReadonlyArray<RecordingChange> => {
-  const owner = chosen === "" ? null : chosen;
-
-  return owner === (item.owner?.userId ?? null) ? [] : [{ kind: "reassign", item: item.id, owner }];
-};
-
-const ownerChoices = (
-  members: ReadonlyArray<OfficeMember>,
-  owner: OfficeMember | null,
-): ReadonlyArray<OfficeMember> =>
-  owner === null || Array.some(members, ({ userId }) => userId === owner.userId)
-    ? members
-    : [owner, ...members];
+const UNASSIGNED: SelectOption = { value: "", label: "Unassigned" };
 
 const ownerOptions = (
   members: ReadonlyArray<OfficeMember>,
   owner: OfficeMember | null,
-): ReadonlyArray<SelectOption> => [
-  { value: "", label: UNASSIGNED },
-  ...Array.map(ownerChoices(members, owner), (member) => ({
-    value: member.userId,
-    label: member.name,
-  })),
-];
+): ReadonlyArray<SelectOption> => {
+  const isMember = members.some(({ userId }) => userId === owner?.userId);
+  const choices = owner === null || isMember ? members : [owner, ...members];
 
-export const Model = Schema.Struct({ save: SaveState });
-
-export type Model = typeof Model.Type;
-
-export const init = (): Model => ({ save: SaveState.Idle() });
-
-export const Message = defineMessageUnion({
-  ToggledItem: { recordingId: Schema.String, item: ActionItem },
-  ChoseOwner: { recordingId: Schema.String, item: ActionItem, chosen: Schema.String },
-  CompletedSaveActionItems: { notice: Schema.Option(NoticeContent) },
-  FailedSaveActionItems: { reason: Schema.String },
-});
-
-export type Message = typeof Message.Type;
-
-export const OutMessage = defineMessageUnion({
-  SavedEdits: {},
-});
-
-export type OutMessage = typeof OutMessage.Type;
-
-export const SaveActionItems = Command.define("SaveActionItems", {
-  args: { recordingId: Schema.String, changes: Schema.Array(RecordingChange) },
-  messages: [Message.CompletedSaveActionItems, Message.FailedSaveActionItems],
-  execute: ({ recordingId, changes }) =>
-    saveChanges(recordingId, changes).pipe(
-      Effect.map((shown) => Message.CompletedSaveActionItems({ notice: shown })),
-      Effect.catch((failure) =>
-        Effect.succeed(Message.FailedSaveActionItems({ reason: reasonOf(failure) })),
-      ),
-    ),
-});
-
-type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Resources>;
-
-const save = (
-  model: Model,
-  recordingId: string,
-  changes: ReadonlyArray<RecordingChange>,
-): UpdateReturn => {
-  if (isSaving(model.save)) {
-    return { model };
-  }
-
-  if (changes.length === 0) {
-    return {
-      model: modifyFields(model, { save: () => SaveState.Idle() }),
-      outMessage: OutMessage.SavedEdits(),
-    };
-  }
-
-  return {
-    model: modifyFields(model, { save: () => SaveState.Saving() }),
-    commands: [SaveActionItems({ recordingId, changes })],
-  };
+  return [UNASSIGNED, ...choices.map(({ name, userId }) => ({ value: userId, label: name }))];
 };
 
-export const update = (model: Model, message: Message) =>
-  Message.match<UpdateReturn>(message, {
-    ToggledItem: ({ recordingId, item }) => save(model, recordingId, [tickOf(item)]),
-
-    ChoseOwner: ({ recordingId, item, chosen }) =>
-      save(model, recordingId, reassignOf(item, chosen)),
-
-    CompletedSaveActionItems: ({ notice: shown }) => ({
-      model: modifyFields(model, { save: () => answered(shown) }),
-      outMessage: OutMessage.SavedEdits(),
-    }),
-
-    FailedSaveActionItems: ({ reason }) => ({
-      model: modifyFields(model, { save: () => failedSave(reason) }),
-    }),
-  });
-
-export interface ViewInputs {
-  readonly recordingId: string;
+interface Shown {
   readonly items: ReadonlyArray<ActionItem> | null;
-  readonly members: ReadonlyArray<OfficeMember>;
+  readonly notice: NoticeContent | null;
 }
 
-const itemView = (
-  model: Model,
-  inputs: ViewInputs,
-  item: ActionItem,
-  h: HtmlBuilder<Message>,
-): Html =>
-  h.keyed("li")(
-    String(item.id),
-    [h.Class(item.done ? "action-item action-item-done" : "action-item")],
-    [
-      checkbox(h, {
-        id: `action-item-${item.id}`,
-        isChecked: item.done,
-        isDisabled: isSaving(model.save),
-        onToggle: () => Message.ToggledItem({ recordingId: inputs.recordingId, item }),
-      }),
-      h.div(
-        [h.Class("action-item-body")],
-        [
-          checkboxLabel(h, {
-            checkboxId: `action-item-${item.id}`,
-            text: item.text,
-            className: "action-item-text",
-          }),
-          h.div(
-            [h.Class("action-item-owner")],
-            [
-              item.owner === null
-                ? h.empty
-                : avatar(h, { name: item.owner.name, avatarUrl: item.owner.avatarUrl, size: "sm" }),
-              inlineSelect(h, {
-                id: `action-item-${item.id}-owner`,
-                label: `Owner of ${item.text}`,
-                options: ownerOptions(inputs.members, item.owner),
-                value: item.owner?.userId ?? "",
-                isDisabled: isSaving(model.save),
-                onChange: (chosen) =>
-                  Message.ChoseOwner({ recordingId: inputs.recordingId, item, chosen }),
-              }),
-            ],
-          ),
-        ],
-      ),
-    ],
-  );
+@Component({
+  selector: "app-action-items",
+  imports: [PbAvatar, PbCheckbox, PbDescription, PbEyebrow, PbInlineSelect, PbNoticeRegion],
+  providers: [EditSaver],
+  template: `
+    <section class="stack-2" aria-labelledby="action-items-heading">
+      <p pbEyebrow tone="muted" id="action-items-heading">Action items</p>
+      @if (shown(); as items) {
+        <ul>
+          @for (item of items; track item.id) {
+            <li>
+              <pb-checkbox
+                [label]="item.text"
+                [checked]="item.done"
+                [struck]="item.done"
+                [disabled]="saver.saving()"
+                (toggled)="tick(item)"
+              >
+                <div class="owner">
+                  @if (item.owner; as owner) {
+                    <pb-avatar size="sm" [name]="owner.name" [src]="owner.avatarUrl" />
+                  }
+                  <pb-inline-select
+                    label="Owner of {{ item.text }}"
+                    [options]="item.owners"
+                    [value]="item.owner?.userId ?? ''"
+                    [disabled]="saver.saving()"
+                    (chosen)="reassign(item, $event)"
+                  />
+                </div>
+              </pb-checkbox>
+            </li>
+          } @empty {
+            <li pbDescription>{{ noneTakenOn }}</li>
+          }
+        </ul>
+      } @else {
+        <p pbDescription>{{ noActionItems }}</p>
+      }
+      <pb-notice-region [notice]="saver.notice()" />
+    </section>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
 
-const itemsView = (
-  model: Model,
-  inputs: ViewInputs,
-  items: ReadonlyArray<ActionItem>,
-  h: HtmlBuilder<Message>,
-): Html =>
-  items.length === 0
-    ? h.ul([h.Class("action-items")], [descriptionItem(h, [NONE_TAKEN_ON])])
-    : h.ul(
-        [h.Class("action-items")],
-        Array.map(items, (item) => itemView(model, inputs, item, h)),
-      );
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
 
-export const view = Submodel.defineView<Model, Message, ViewInputs>((model, inputs, h) =>
-  h.section(
-    [h.Class("stack-2"), h.AriaLabelledBy("action-items-heading")],
-    [
-      eyebrow(h, { text: "Action items", tone: "muted", id: "action-items-heading" }),
-      inputs.items === null
-        ? description(h, [NO_ACTION_ITEMS])
-        : itemsView(model, inputs, inputs.items, h),
-      noticeRegion(h, noticeOf(model.save)),
-    ],
-  ),
-);
+    .owner {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+  `,
+})
+export class ActionItems {
+  protected readonly saver = inject(EditSaver);
+
+  readonly recordingId = input.required<string>();
+
+  readonly items = input.required<ReadonlyArray<ActionItem> | null>();
+
+  readonly members = input.required<ReadonlyArray<OfficeMember>>();
+
+  readonly saved = output();
+
+  protected readonly noActionItems = NO_ACTION_ITEMS;
+
+  protected readonly noneTakenOn = NONE_TAKEN_ON;
+
+  private readonly unsaved = linkedSignal<Shown, ActionItem | null>({
+    source: () => ({ items: this.items(), notice: this.saver.notice() }),
+    computation: ({ items, notice }, previous) =>
+      notice === null && items === previous?.source.items ? previous.value : null,
+  });
+
+  protected readonly shown = computed(() => {
+    const unsaved = this.unsaved();
+
+    return (
+      this.items()
+        ?.map((item) => (item.id === unsaved?.id ? unsaved : item))
+        .map((item) => ({ ...item, owners: ownerOptions(this.members(), item.owner) })) ?? null
+    );
+  });
+
+  protected tick(item: ActionItem): void {
+    this.save({ ...item, done: !item.done }, [
+      { kind: item.done ? "untick" : "tick", item: item.id },
+    ]);
+  }
+
+  protected reassign(item: ActionItem, chosen: string): void {
+    if (chosen === (item.owner?.userId ?? "")) return;
+
+    const owner = this.members().find(({ userId }) => userId === chosen) ?? null;
+
+    this.save({ ...item, owner }, [
+      { kind: "reassign", item: item.id, owner: owner?.userId ?? null },
+    ]);
+  }
+
+  private save(edited: ActionItem, changes: ReadonlyArray<RecordingChange>): void {
+    this.unsaved.set(edited);
+    this.saver.save(this.recordingId(), changes, () => this.saved.emit());
+  }
+}

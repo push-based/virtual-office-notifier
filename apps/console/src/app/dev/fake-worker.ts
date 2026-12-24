@@ -1,10 +1,7 @@
 import { Effect, Layer, Redacted, Schema } from "effect";
-import { FetchHttpClient, type HttpClient, HttpRouter, HttpServer } from "effect/http";
+import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder, HttpApiError, type HttpApiGroup } from "effect/http-api";
 import { CurrentRequester, RecordingApi, SignedIn, Unauthorized } from "office-domain/RecordingApi";
-
-import { bearerSession, ConsoleApi, SessionToken } from "../api/api.ts";
-import { type DiscordClient, DiscordClients, Session } from "../session/session.ts";
 
 export interface SentRequest {
   readonly method: string;
@@ -14,7 +11,7 @@ export interface SentRequest {
   readonly body: Schema.Json;
 }
 
-export const decodeJson = (text: string) =>
+const decodeJson = (text: string) =>
   Schema.decodeEffect(Schema.fromJsonString(Schema.Json))(text).pipe(Effect.orDie);
 
 export const SESSION = "session-1";
@@ -152,22 +149,5 @@ export const fakeWorker = (faked: FakeGroups = {}) => {
     );
   };
 
-  const layer = FetchHttpClient.layer.pipe(
-    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchFromWorker)),
-  );
-
-  return { sent, layer, dispose: worker.dispose };
+  return { sent, fetch: fetchFromWorker, dispose: worker.dispose };
 };
-
-export const fakeApi = (client: Layer.Layer<HttpClient.HttpClient>) =>
-  ConsoleApi.layer.pipe(
-    Layer.provide(bearerSession),
-    Layer.provideMerge(SessionToken.layer),
-    Layer.provide(client),
-  );
-
-export const fakeResources = (client: Layer.Layer<HttpClient.HttpClient>, discord: DiscordClient) =>
-  Session.layer.pipe(
-    Layer.provideMerge(fakeApi(client)),
-    Layer.provide(Layer.succeed(DiscordClients, () => discord)),
-  );

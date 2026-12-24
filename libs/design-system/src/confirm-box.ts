@@ -1,31 +1,25 @@
-import type { Html, HtmlBuilder } from "foldkit/html";
+import { Component, booleanAttribute, input } from "@angular/core";
 
-import type { Content } from "./content.ts";
+@Component({
+  selector: "[pbConfirmBox]",
+  template: `<ng-content />`,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      padding: var(--space-4);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+    }
 
-export interface ConfirmBoxConfig<Message> {
-  readonly children: ReadonlyArray<Content>;
-  readonly isDanger?: boolean;
-  readonly labelledBy?: string;
-  readonly onSubmit?: Message;
+    :host(.danger) {
+      border-color: var(--color-error-300);
+    }
+  `,
+  host: { "[class.danger]": "danger()" },
+})
+export class PbConfirmBox {
+  readonly danger = input(false, { transform: booleanAttribute });
 }
-
-const classOf = <Message>(config: ConfirmBoxConfig<Message>): string =>
-  config.isDanger === true ? "pb-confirm pb-confirm-danger" : "pb-confirm";
-
-export const confirmBox = <Message>(
-  h: HtmlBuilder<Message>,
-  config: ConfirmBoxConfig<Message>,
-): Html => {
-  if (config.onSubmit === undefined) {
-    return h.div(
-      [
-        h.Class(classOf(config)),
-        h.Role("group"),
-        ...(config.labelledBy === undefined ? [] : [h.AriaLabelledBy(config.labelledBy)]),
-      ],
-      config.children,
-    );
-  } else {
-    return h.form([h.Class(classOf(config)), h.OnSubmit(config.onSubmit)], config.children);
-  }
-};

@@ -8,22 +8,19 @@ Before writing any Effect code, first read `node_modules/effect/AGENTS.md`
 If you need to learn more about particular Effect apis and concepts that the
 guide doesn't cover, search through the source code in `node_modules/effect/src`.
 
-# Learning more about Foldkit
+# Learning more about Angular
 
 The Console's page (`apps/console/src`) and the design system
-(`libs/design-system`) are built with Foldkit, an Elm-architecture framework on
-Effect.
+(`libs/design-system`) are written in Angular and compiled by
+`@push-based/vite-plugin-ngp`. There's no Angular CLI and no `angular.json`.
 
-Before writing any Foldkit code, run `pnpm foldkit:vendor`. It puts the Foldkit
-repository, at the release the Console installs, in `repos/foldkit/`. Read
-`repos/foldkit/AGENTS.md`, then look for a precedent in `repos/foldkit/examples/`
-before writing a Model, a Command, a Subscription or a Submodel. Treat
-`repos/foldkit/` as read-only reference: imports still come from the installed
-`foldkit` package.
+Before writing any Angular code, load the `angular-developer` skill in
+`.claude/skills`. The plugin's docs are at
+https://push-based.github.io/vite-plugin-ngp/llms.txt.
 
-The project enables the `foldkit-skills` plugin in `.claude/settings.json`. Use
-its `foldkit` skill for any change to the page, and its `audit-program` skill
-to review one. The docs are also at https://foldkit.dev/llms.txt.
+The page's bundle holds no Effect: it imports only types and constants from
+`office-domain/wire`. Effect belongs in `src/app/dev`, the fake Worker for tests
+and `vp dev --mode fake`.
 
 # No code comments
 

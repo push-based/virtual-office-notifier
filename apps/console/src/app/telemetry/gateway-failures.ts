@@ -1,6 +1,7 @@
-import { Array, Context, Effect, pipe, Record, String } from "effect";
+import type { HttpErrorResponse } from "@angular/common/http";
+import { Service, inject } from "@angular/core";
 
-import { loadSentry } from "./sentry.ts";
+import { Telemetry } from "./telemetry.ts";
 
 export const BODY_LIMIT = 200;
 
@@ -8,64 +9,50 @@ const SAFE_HEADERS = ["retry-after", "cf-ray", "server", "via", "content-type"] 
 
 type FailureDetails = Readonly<Record<string, string>>;
 
-interface FailedResponse {
-  readonly status: number;
-  readonly headers: Readonly<Record<string, string | undefined>>;
-  readonly body: string;
-}
+const bodyOf = ({ error, status }: HttpErrorResponse): string | null => {
+  if (status === 0 || error === null) return null;
 
-export const describeGatewayFailure = (response: FailedResponse): FailureDetails => {
-  const headers = Array.flatMap(SAFE_HEADERS, (name) => {
-    const value = response.headers[name];
+  return error instanceof Object ? JSON.stringify(error) : String(error);
+};
 
-    return value === undefined ? [] : [[name, value] as const];
+export const describeGatewayFailure = (response: HttpErrorResponse): FailureDetails => {
+  const headers = SAFE_HEADERS.flatMap((name) => {
+    const value = response.headers.get(name);
+
+    return value === null ? [] : [[name, value] as const];
   });
 
-  return Record.fromEntries([
-    ["status", `${response.status}`] as const,
+  const body = bodyOf(response);
+
+  return Object.fromEntries([
+    ["status", String(response.status)],
     ...headers,
-    ...(response.body === ""
-      ? []
-      : [["body", pipe(response.body, String.slice(0, BODY_LIMIT))] as const]),
+    ...(body === null ? [] : [["body", body.slice(0, BODY_LIMIT)] as const]),
   ]);
 };
 
-export interface GatewayFailure {
-  readonly path: string;
-  readonly status: number;
-  readonly details: FailureDetails;
-}
+@Service()
+export class GatewayFailures {
+  private readonly telemetry = inject(Telemetry);
 
-interface GatewayFailuresService {
-  readonly retrying: (failure: GatewayFailure) => Effect.Effect<void>;
-  readonly gaveUp: (failure: GatewayFailure) => Effect.Effect<void>;
-}
-
-const sentryGatewayFailures: GatewayFailuresService = {
-  retrying: (failure) =>
-    Effect.promise(loadSentry).pipe(
-      Effect.map((Sentry) =>
-        Sentry.addBreadcrumb({
-          category: "http.retry",
-          level: "warning",
-          message: `${failure.path} answered ${failure.status}, asking again`,
-          data: failure.details,
-        }),
-      ),
-    ),
-  gaveUp: (failure) =>
-    Effect.promise(loadSentry).pipe(
-      Effect.map((Sentry) => {
-        Sentry.captureMessage(`${failure.path} kept answering ${failure.status}`, {
-          level: "warning",
-          fingerprint: ["gateway-failure", `${failure.status}`],
-          contexts: { response: failure.details },
-        });
+  retrying(path: string, response: HttpErrorResponse): void {
+    this.telemetry.report((sentry) =>
+      sentry.addBreadcrumb({
+        category: "http.retry",
+        level: "warning",
+        message: `${path} answered ${response.status}, asking again`,
+        data: describeGatewayFailure(response),
       }),
-    ),
-};
+    );
+  }
 
-export const GatewayFailures = Context.Reference<GatewayFailuresService>(
-  "console/telemetry/GatewayFailures",
-  { defaultValue: () => sentryGatewayFailures },
-);
+  gaveUp(path: string, response: HttpErrorResponse): void {
+    this.telemetry.report((sentry) =>
+      sentry.captureMessage(`${path} kept answering ${response.status}`, {
+        level: "warning",
+        fingerprint: ["gateway-failure", String(response.status)],
+        contexts: { response: describeGatewayFailure(response) },
+      }),
+    );
+  }
+}

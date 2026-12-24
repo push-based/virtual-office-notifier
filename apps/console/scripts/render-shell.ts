@@ -13,14 +13,16 @@ export const renderFirstScreen = async (root: string, clientOutDir: string): Pro
     mode: "prerender",
     logLevel: "warn",
     build: {
-      ssr: "src/entry.server.ts",
+      ssr: "src/main.server.ts",
       outDir: serverOut,
       emptyOutDir: true,
       copyPublicDir: false,
     },
   });
 
-  const { renderShell } = await import(pathToFileURL(join(serverOut, "entry.server.js")).href);
+  const { renderFirstScreen: render } = await import(
+    pathToFileURL(join(serverOut, "main.server.js")).href
+  );
 
-  await writeFile(page, await renderShell(await readFile(page, "utf8")));
+  await writeFile(page, await render(await readFile(page, "utf8")));
 };
