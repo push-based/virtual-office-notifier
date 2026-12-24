@@ -187,6 +187,7 @@ describe("SlackHistory", () => {
         yield* history.recordPost(post("13.0", hours(13), "Emptied"));
         yield* history.recordPost(post("14.0", hours(14), "Banter"));
         yield* history.recordPost(post("10.5", hours(10), "Recording"));
+        yield* history.recordPost(post("10.7", hours(10), "Greeting"));
         yield* history.recordPost(reply("10.6", "10.0", hours(10)));
 
         yield* history.recordDeleted({ channel: "C-OFFICE", ts: "11.0" }, hours(13));

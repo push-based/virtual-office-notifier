@@ -52,11 +52,16 @@ export type OfficeEvent = Data.TaggedEnum<{
     readonly recap: Option.Option<SessionRecap>;
   };
   Reminder: OfficeLocation & { readonly at: DateTime.Utc };
+  Greeting: OfficeLocation & { readonly at: DateTime.Utc; readonly text: string };
   Banter: OfficeLocation &
     BanterContext & { readonly alreadyPostedOldestFirst: ReadonlyArray<PastBanter> };
 }>;
 
 export const OfficeEvent = Data.taggedEnum<OfficeEvent>();
+
+export type HeadlinedEvent = Exclude<OfficeEvent, { readonly _tag: "Greeting" }>;
+
+export const HeadlinedEvent = Data.taggedEnum<HeadlinedEvent>();
 
 export interface VoiceStateChange {
   readonly oldChannelId: string | null;

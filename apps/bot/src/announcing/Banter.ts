@@ -13,6 +13,7 @@ import {
 import {
   type BanterContext,
   type BanterPeriod,
+  isDayOff,
   isOfficeHours,
   officeClock,
   OfficeEvent,
@@ -115,7 +116,7 @@ const nextBanter = Effect.fn("Banter.next")(
     const history = yield* OfficeHistory;
     const at = yield* DateTime.now;
 
-    if (!isOfficeHours(at)) return Option.none<OfficeEvent>();
+    if (!isOfficeHours(at) || isDayOff(at)) return Option.none<OfficeEvent>();
 
     const postedToday = yield* history.banterPostsSince(startOfOfficeDay(at));
 

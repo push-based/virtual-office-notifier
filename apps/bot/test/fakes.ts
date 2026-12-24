@@ -68,13 +68,17 @@ export const SLACK_ENV = {
   SLACK_CHANNEL_ID: "C-OFFICE",
 };
 
+// The test clock starts on New Year's Day 1970, so tests about any other day
+// start a week later, on a Thursday that's no holiday.
+export const ORDINARY_DAY = DateTime.makeUnsafe("1970-01-08T00:00:00Z");
+
 export const opened = OfficeEvent.Opened({
   userId: "u1",
   displayName: "Ada",
   avatarUrl: "https://cdn.discordapp.com/avatars/u1/a.png",
   guildId: "g1",
   channelId: "c1",
-  at: DateTime.makeUnsafe(0),
+  at: ORDINARY_DAY,
 });
 
 // Always picks the first phrasing, so tests can assert exact text.

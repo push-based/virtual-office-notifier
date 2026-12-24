@@ -1,6 +1,12 @@
 import { DateTime, Option, pipe, String } from "effect";
 
-import { OfficeEvent, type OfficeLocation, type SessionRecap } from "../office/index.ts";
+import {
+  holidayNames,
+  isDayOff,
+  OfficeEvent,
+  type OfficeLocation,
+  type SessionRecap,
+} from "../office/index.ts";
 import {
   type ActionsBlock,
   AI_DISCLAIMER,
@@ -35,6 +41,14 @@ export const emptiedHeadlines: Variants = [
   "🪑 The virtual office is empty right now — jump in and get it going!",
   "🌙 Everyone's headed out of the virtual office. Be the first one back!",
   "💤 The virtual office has gone quiet. Drop in and wake it up!",
+];
+
+export const openedOnDayOffHeadlines = (name: string, holiday: string): Variants => [
+  `🎙️ ${name} opened the virtual office on ${holiday}.`,
+];
+
+export const emptiedOnDayOffHeadlines = (holiday: string): Variants => [
+  `🪑 The virtual office is empty again. Enjoy ${holiday}!`,
 ];
 
 export const reminderHeadlines: Variants = [
@@ -132,6 +146,24 @@ const buttonLabel = (generated: Option.Option<GeneratedHeadline>, fixed: string)
 const credit = (generated: Option.Option<GeneratedHeadline>): Option.Option<string> =>
   Option.map(generated, ({ model }) => `✨ Headline by ${escapeSlackText(model)}`);
 
+const dayOffName = (at: DateTime.Utc): Option.Option<string> =>
+  isDayOff(at) ? holidayNames(at) : Option.none();
+
+const openedVariants = (name: string, at: DateTime.Utc): Variants =>
+  Option.match(dayOffName(at), {
+    onNone: () => openedHeadlines(name),
+    onSome: (holiday) => openedOnDayOffHeadlines(name, holiday),
+  });
+
+const emptiedVariants = (at: DateTime.Utc): Variants =>
+  Option.match(dayOffName(at), {
+    onNone: () => emptiedHeadlines,
+    onSome: emptiedOnDayOffHeadlines,
+  });
+
+const holidayNote = (at: DateTime.Utc): ReadonlyArray<string> =>
+  Option.toArray(Option.map(holidayNames(at), (holiday) => `🗓️ It's ${holiday}`));
+
 const banterMessage = (
   office: OfficeLocation,
   { template, button, model }: GeneratedHeadline,
@@ -159,7 +191,12 @@ export const formatMessage = (
   OfficeEvent.$match(event, {
     Opened: (member) => {
       const name = `*${escapeSlackText(member.displayName)}*`;
-      const text = headlineText(generated, () => pick(openedHeadlines(name), variant), name);
+
+      const text = headlineText(
+        generated,
+        () => pick(openedVariants(name, member.at), variant),
+        name,
+      );
 
       const avatar = Option.map(Option.fromNullOr(member.avatarUrl), (url) => ({
         url,
@@ -173,13 +210,14 @@ export const formatMessage = (
           joinButton(member, buttonLabel(generated, JOIN_LABEL)),
           context(
             `🔊 Opened on Discord at ${slackTime(member.at)}`,
+            ...holidayNote(member.at),
             ...Option.toArray(credit(generated)),
           ),
         ],
       });
     },
     Emptied: (member) => {
-      const text = headlineText(generated, () => pick(emptiedHeadlines, variant));
+      const text = headlineText(generated, () => pick(emptiedVariants(member.at), variant));
 
       return Option.some({
         text,
@@ -190,7 +228,11 @@ export const formatMessage = (
             onSome: (recap) => [recapFields(recap)],
           }),
           joinButton(member, buttonLabel(generated, JUMP_IN_LABEL)),
-          context(`🔇 Emptied at ${slackTime(member.at)}`, ...Option.toArray(credit(generated))),
+          context(
+            `🔇 Emptied at ${slackTime(member.at)}`,
+            ...holidayNote(member.at),
+            ...Option.toArray(credit(generated)),
+          ),
         ],
       });
     },
@@ -208,5 +250,6 @@ export const formatMessage = (
         ],
       });
     },
+    Greeting: ({ text }) => Option.some({ text, blocks: [headline(text, Option.none())] }),
     Banter: (office) => Option.map(generated, (written) => banterMessage(office, written)),
   });

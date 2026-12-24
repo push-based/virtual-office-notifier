@@ -4,8 +4,9 @@ import {
   Effect,
   ErrorReporter,
   Layer,
+  type DateTime,
   type LogLevel,
-  type Option,
+  Option,
   pipe,
   Random,
   Schema,
@@ -22,7 +23,7 @@ import {
   writeWithProviders,
 } from "../ai/index.ts";
 import { banterRequest } from "./Banter.ts";
-import { OfficeEvent } from "../office/index.ts";
+import { HeadlinedEvent, holidayNames, isDayOff } from "../office/index.ts";
 import {
   banterExamples,
   emptiedHeadlines,
@@ -99,7 +100,22 @@ export class NoAiHeadline extends Schema.TaggedError<
 
 type HeadlineBrief = Brief<readonly [string, string]>;
 
+const holidayTask = (at: DateTime.Utc): ReadonlyArray<string> =>
+  Option.toArray(
+    Option.map(
+      holidayNames(at),
+      (holiday) =>
+        `It's ${holiday} today. Mention it by name in the headline, respectfully and without joking about it.`,
+    ),
+  );
+
+const unlessDayOff = (at: DateTime.Utc, invitation: string): string =>
+  isDayOff(at)
+    ? ". It's a day off, so don't invite, nudge or push anyone to come in, even though the past headlines do."
+    : invitation;
+
 const announcement = (
+  at: DateTime.Utc,
   task: string,
   examples: Variants,
   button: string,
@@ -109,6 +125,7 @@ const announcement = (
     [
       "You write one-line Slack announcements for a team's virtual office, a Discord voice channel where people work alongside each other.",
       task,
+      ...holidayTask(at),
       "Reply with exactly two lines and nothing else: no quotes, no labels, no explanation, no markdown.",
       "Line 1 is the headline. Start it with a single fitting emoji and keep it under 120 characters.",
       `Line 2 is the label for the button that joins the office. Make it 2 to 4 words that play off the headline, start it with an emoji, and keep it under 30 characters. It used to always say "${button}".`,
@@ -139,23 +156,26 @@ const BANTER_PROMPT = Array.join(
   "\n",
 );
 
-export const briefFor = OfficeEvent.$match({
-  Opened: (): HeadlineBrief =>
+export const briefFor = HeadlinedEvent.$match({
+  Opened: ({ at }): HeadlineBrief =>
     announcement(
-      `Someone just opened the office. Write a short, warm, playful headline that says so and invites others to join. Refer to the person only as ${NAME_PLACEHOLDER}, exactly once.`,
+      at,
+      `Someone just opened the office. Write a short, warm, playful headline that says so${unlessDayOff(at, " and invites others to join.")} Refer to the person only as ${NAME_PLACEHOLDER}, exactly once.`,
       openedHeadlines(NAME_PLACEHOLDER),
       JOIN_LABEL,
       OpenedReply,
     ),
-  Emptied: (): HeadlineBrief =>
+  Emptied: ({ at }): HeadlineBrief =>
     announcement(
-      "Everyone just left the office, so it's empty. Write a short, warm, playful headline that says so and invites people to jump back in. Don't name anyone.",
+      at,
+      `Everyone just left the office, so it's empty. Write a short, warm, playful headline that says so${unlessDayOff(at, " and invites people to jump back in.")} Don't name anyone.`,
       emptiedHeadlines,
       JUMP_IN_LABEL,
       UnnamedReply,
     ),
-  Reminder: (): HeadlineBrief =>
+  Reminder: ({ at }): HeadlineBrief =>
     announcement(
+      at,
       "It's the weekday reminder. Write a short, funny headline inviting the team to come work alongside each other in the office. Don't name anyone.",
       reminderHeadlines,
       JOIN_LABEL,
@@ -172,7 +192,7 @@ export class HeadlineWriter extends Context.Service<
   HeadlineWriter,
   {
     // None means the fixed phrasings should be used.
-    write(event: OfficeEvent): Effect.Effect<Option.Option<GeneratedHeadline>>;
+    write(event: HeadlinedEvent): Effect.Effect<Option.Option<GeneratedHeadline>>;
   }
 >()("bot/announcing/HeadlineWriter") {
   // Either provider may go first, and its models are tried in turn until one
@@ -182,8 +202,8 @@ export class HeadlineWriter extends Context.Service<
       HeadlineWriter,
       HeadlineWriter.of({
         write: Effect.fn("HeadlineWriter.write")(
-          function* (event: OfficeEvent) {
-            const candidates = OfficeEvent.$is("Banter")(event) ? banterProviders : providers;
+          function* (event: HeadlinedEvent) {
+            const candidates = HeadlinedEvent.$is("Banter")(event) ? banterProviders : providers;
             const shuffled = (yield* Random.nextBoolean) ? candidates : Array.reverse(candidates);
             const { value, model } = yield* writeWithProviders(briefFor(event), shuffled);
             const [template, button] = value;

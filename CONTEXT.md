@@ -28,6 +28,14 @@ _Avoid_: today, working day
 Weekdays from 09:00 to 18:00 office time, the only time the bot posts banter or answers in Slack.
 _Avoid_: working hours, business hours, banter time
 
+**Holiday**:
+An office day with a name the bot knows: a day off, or a major holiday celebrated somewhere in the world.
+_Avoid_: festive day, vacation
+
+**Day off**:
+A holiday the bot keeps quiet on, posting no reminder or banter: the Austrian public holidays, Christmas Eve and New Year's Eve.
+_Avoid_: bank holiday, quiet day, weekend
+
 ### Office presence
 
 **Office**:
@@ -73,12 +81,16 @@ The Slack post the bot makes when the office is opened or emptied.
 _Avoid_: notification, alert
 
 **Reminder**:
-The Slack post at 11:15 office time on weekdays inviting people into the office.
+The Slack post at 11:15 office time on weekdays, except days off, inviting people into the office.
 _Avoid_: nudge, ping
 
 **Banter**:
-A Slack post an AI model writes about recent voice activity, at most five an office day, at random times in office hours.
+A Slack post an AI model writes about recent voice activity, at most five an office day, at random times in office hours, except on days off.
 _Avoid_: chatter, commentary, small talk
+
+**Greeting**:
+The one Slack post at 10:00 office time on a festive holiday, wishing people well without inviting them into the office.
+_Avoid_: holiday reminder, holiday announcement
 
 **Quiet post**:
 An announcement, reminder or banter from before today that nobody reacted to or replied under, which the bot deletes from Slack in the morning but keeps in its history.

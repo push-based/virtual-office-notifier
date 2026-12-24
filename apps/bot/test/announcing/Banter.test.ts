@@ -17,7 +17,7 @@ import {
 } from "../../src/office/OfficeEvent.ts";
 import { HistoryUnavailable, OfficeHistory } from "../../src/activity/OfficeHistory.ts";
 import { startOfOfficeDay } from "../../src/office/OfficeTime.ts";
-import { firstVariant } from "../fakes.ts";
+import { firstVariant, ORDINARY_DAY } from "../fakes.ts";
 
 const office = { guildId: "g1", channelId: "c1" };
 
@@ -181,9 +181,15 @@ const makeFakeHistory = Effect.fnUntraced(function* ({
 });
 
 // Collects the banter emitted while the test clock runs for `duration`. The
-// test clock starts at 1970-01-01T00:00Z, a Thursday, which is 02:00 office
+// test clock starts at 1970-01-08T00:00Z, a Thursday, which is 02:00 office
 // time, and the first-variant random source waits the shortest gap, an hour.
-const collectBanter = Effect.fnUntraced(function* (history: FakeHistory, duration: Duration.Input) {
+const collectBanter = Effect.fnUntraced(function* (
+  history: FakeHistory,
+  duration: Duration.Input,
+  start: DateTime.Utc = ORDINARY_DAY,
+) {
+  yield* TestClock.setTime(DateTime.toEpochMillis(start));
+
   const fake = yield* makeFakeHistory(history);
   const emitted = yield* Ref.make<ReadonlyArray<OfficeEvent>>([]);
 
@@ -211,7 +217,7 @@ describe("banter", () => {
         Array.map(posts, ({ at }) => iso(at)),
         Array.map(
           ["07:00", "08:00", "09:00", "10:00", "11:00"],
-          (time) => `1970-01-01T${time}:00.000Z`,
+          (time) => `1970-01-08T${time}:00.000Z`,
         ),
       );
     }),
@@ -250,6 +256,29 @@ describe("banter", () => {
       const { emitted } = yield* collectBanter({}, "72 hours");
 
       assert.strictEqual(emitted.length, MAX_BANTER_PER_DAY * 2);
+    }),
+  );
+
+  it.effect("stays quiet on a day off, then carries on", () =>
+    Effect.gen(function* () {
+      const nationalDay = DateTime.makeUnsafe("2026-10-26T00:00:00Z");
+
+      assert.deepStrictEqual((yield* collectBanter({}, "24 hours", nationalDay)).posts, []);
+      assert.strictEqual(
+        (yield* collectBanter({}, "48 hours", nationalDay)).posts.length,
+        MAX_BANTER_PER_DAY,
+      );
+    }),
+  );
+
+  it.effect("carries on during a holiday that's no day off in Austria", () =>
+    Effect.gen(function* () {
+      const diwali = DateTime.makeUnsafe("2027-10-29T00:00:00Z");
+
+      assert.strictEqual(
+        (yield* collectBanter({}, "24 hours", diwali)).posts.length,
+        MAX_BANTER_PER_DAY,
+      );
     }),
   );
 

@@ -1,6 +1,6 @@
 import { Cron, DateTime, Effect, Schedule, Stream } from "effect";
 
-import { OFFICE_TIME_ZONE, OfficeEvent, type OfficeLocation } from "../office/index.ts";
+import { isDayOff, OFFICE_TIME_ZONE, OfficeEvent, type OfficeLocation } from "../office/index.ts";
 
 const reminderCron = Cron.make({
   minutes: [15],
@@ -18,4 +18,5 @@ export const reminders = (office: OfficeLocation): Stream.Stream<OfficeEvent> =>
     Stream.mapEffect(() =>
       Effect.map(DateTime.now, (at) => OfficeEvent.Reminder({ ...office, at })),
     ),
+    Stream.filter(({ at }) => !isDayOff(at)),
   );

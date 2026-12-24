@@ -1,15 +1,16 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Array, Effect, Fiber, Option, pipe, Random, Ref, Schema, String } from "effect";
+import { Array, DateTime, Effect, Fiber, Option, pipe, Random, Ref, Schema, String } from "effect";
 import { AiError, type Response } from "effect/ai";
 import { TestClock } from "effect/testing";
 
 import {
   BanterReply,
+  briefFor,
   HeadlineWriter,
   OpenedReply,
   UnnamedReply,
 } from "../../src/announcing/HeadlineWriter.ts";
-import { OfficeEvent } from "../../src/office/OfficeEvent.ts";
+import { type HeadlinedEvent, OfficeEvent } from "../../src/office/OfficeEvent.ts";
 import { captureReports, opened, scriptedModel } from "../fakes.ts";
 
 type Reply = Effect.Effect<Array<Response.PartEncoded>, AiError.AiError>;
@@ -46,7 +47,7 @@ const makeProviders = Effect.fnUntraced(function* (
 
   return {
     writer,
-    write: (event: OfficeEvent) => writer.write(event).pipe(inOrder),
+    write: (event: HeadlinedEvent) => writer.write(event).pipe(inOrder),
     calls: Ref.get(calls),
   };
 });
@@ -197,6 +198,42 @@ const banter = OfficeEvent.Banter({
 });
 
 const reminder = OfficeEvent.Reminder({ guildId: "g1", channelId: "c1", at: opened.at });
+
+describe("briefFor", () => {
+  const openedOn = (date: string) =>
+    briefFor(OfficeEvent.Opened({ ...opened, at: DateTime.makeUnsafe(`${date}T10:00:00Z`) }));
+
+  const emptiedOn = (date: string) =>
+    briefFor(
+      OfficeEvent.Emptied({
+        ...opened,
+        at: DateTime.makeUnsafe(`${date}T10:00:00Z`),
+        recap: Option.none(),
+      }),
+    );
+
+  it("names the holiday and asks for no invitation on a day off", () => {
+    for (const { prompt } of [openedOn("2026-12-25"), emptiedOn("2026-12-25")]) {
+      assert.include(prompt, "It's Christmas Day today.");
+      assert.include(prompt, "don't invite, nudge or push anyone to come in");
+      assert.notInclude(prompt, "invites");
+    }
+  });
+
+  it("names a holiday that's no day off and still invites people", () => {
+    const { prompt } = openedOn("2027-10-29");
+
+    assert.include(prompt, "It's Diwali today.");
+    assert.include(prompt, "invites others to join");
+  });
+
+  it("says nothing about holidays on an ordinary day", () => {
+    const { prompt } = openedOn("2026-12-28");
+
+    assert.notInclude(prompt, "today. Mention it");
+    assert.include(prompt, "invites others to join. Refer to the person");
+  });
+});
 
 describe("HeadlineWriter", () => {
   it.effect("writes headlines for an emptied office and the reminder", () =>
