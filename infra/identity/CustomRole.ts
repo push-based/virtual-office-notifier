@@ -1,4 +1,4 @@
-import * as iam from "@distilled.cloud/gcp/unstable/iam_v1";
+import * as iam from "@distilled.cloud/gcp/iam_v1";
 import { isResolved } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
@@ -74,13 +74,14 @@ export const CustomRoleProvider = () =>
       if (existing === undefined) {
         yield* iam.createProjectsRoles({
           parent: `projects/${news.project}`,
-          body: { roleId: news.roleId, role },
+          roleId: news.roleId,
+          role,
         });
       } else if (differs(existing, news)) {
         yield* iam.patchProjectsRoles({
+          ...role,
           name,
           updateMask: "title,description,includedPermissions",
-          body: role,
         });
       }
 
