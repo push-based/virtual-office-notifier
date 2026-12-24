@@ -8,13 +8,13 @@ allowBuilds:
   workerd: true
 
 catalog:
-  effect: 4.1.5
-  "@effect/ai-openai-compat": 4.1.5
-  "@effect/ai-openrouter": 4.1.5
-  "@effect/platform-node": 4.1.5
-  "@effect/sql-pg": 4.1.5
-  "@effect/sql-pglite": 4.1.5
-  "@effect/vitest": 4.1.5
+  effect: 4.2.2
+  "@effect/ai-openai-compat": 4.2.2
+  "@effect/ai-openrouter": 4.2.2
+  "@effect/platform-node": 4.2.2
+  "@effect/sql-pg": 4.2.2
+  "@effect/sql-pglite": 4.2.2
+  "@effect/vitest": 4.2.2
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vite-plus: 1.11.1
   vitest: 5.1.2
